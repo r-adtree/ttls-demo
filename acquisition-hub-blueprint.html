@@ -1,0 +1,612 @@
+<title>Acquisition Hub Blueprint</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a field manual. Sticky contents rail on the left, one reading column, tables and diagrams scroll on their own. */
+:root{
+  --bg:#f7f8f5; --paper:#ffffff; --ink:#18201b; --muted:#5b665f; --line:#dfe4dc; --soft:#eef2ec;
+  --accent:#1f7a4a; --accent-soft:#e3f1e8; --warn:#9a5b00; --warn-soft:#fbf0dc; --bad:#b3362c; --bad-soft:#f8e4e1; --info:#245b9e; --info-soft:#e4edf8;
+  --display:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif; --body:"Source Sans 3",ui-sans-serif,system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#111613; --paper:#171d19; --ink:#e7ece8; --muted:#9aa69e; --line:#2a332d; --soft:#1e2621;
+  --accent:#5cc58b; --accent-soft:#1b3326; --warn:#e3a54a; --warn-soft:#33281a; --bad:#ef7d72; --bad-soft:#3a201d; --info:#79aee8; --info-soft:#1b2a3b; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#111613; --paper:#171d19; --ink:#e7ece8; --muted:#9aa69e; --line:#2a332d; --soft:#1e2621;
+  --accent:#5cc58b; --accent-soft:#1b3326; --warn:#e3a54a; --warn-soft:#33281a; --bad:#ef7d72; --bad-soft:#3a201d; --info:#79aee8; --info-soft:#1b2a3b; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 var(--body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto;display:grid;grid-template-columns:230px minmax(0,1fr);gap:48px;padding-block:40px 80px}
+nav.toc{position:sticky;top:calc(env(safe-area-inset-top,0px) + 24px);align-self:start;font-size:14px}
+nav.toc b{display:block;font:600 11px/1 var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:12px}
+nav.toc a{display:block;color:var(--muted);text-decoration:none;padding:4px 0 4px 12px;border-left:2px solid var(--line)}
+nav.toc a:hover,nav.toc a:focus-visible{color:var(--accent);border-left-color:var(--accent);outline:none}
+main{min-width:0}
+header.hero{padding-bottom:28px;border-bottom:1px solid var(--line);margin-bottom:8px}
+.kicker{font:600 12px/1 var(--body);letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+h1{font:700 clamp(32px,5vw,46px)/1.08 var(--display);letter-spacing:-.02em;margin:10px 0 14px;text-wrap:balance}
+.lede{font-size:19px;color:var(--muted);max-width:62ch;margin:0}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.pill{font:500 12px/1 var(--body);padding:6px 10px;border-radius:99px;background:var(--soft);color:var(--muted);white-space:nowrap}
+.pill.ok{background:var(--accent-soft);color:var(--accent)}.pill.new{background:var(--info-soft);color:var(--info)}.pill.ask{background:var(--warn-soft);color:var(--warn)}
+section{padding-top:44px}
+h2{font:700 27px/1.15 var(--display);letter-spacing:-.01em;margin:0 0 6px;text-wrap:balance}
+h2 .n{color:var(--accent);margin-right:10px;font-variant-numeric:tabular-nums}
+.sub{color:var(--muted);margin:0 0 20px;max-width:68ch}
+h3{font:700 19px/1.25 var(--display);margin:28px 0 8px}
+p{max-width:70ch}
+code,.mono{font:500 13px/1.4 var(--mono)}
+code{background:var(--soft);padding:1px 6px;border-radius:5px}
+.callout{border-radius:10px;padding:14px 16px;background:var(--accent-soft);margin:18px 0;max-width:76ch}
+.callout.warn{background:var(--warn-soft)}.callout.info{background:var(--info-soft)}
+.callout b{display:block;margin-bottom:2px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.box{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:16px 18px;min-width:0}
+.box h4{font:700 16px/1.3 var(--display);margin:0 0 6px}
+.box p,.box ul{font-size:15px;margin:0}
+.box ul{padding-left:18px}.box li{margin:3px 0}
+.role-tag{font:600 11px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin-bottom:8px;display:block}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border:1px solid var(--line);border-radius:12px;background:var(--paper);overflow:hidden;margin:16px 0}
+.stat{padding:14px 16px;border-right:1px solid var(--line)}
+.stat:last-child{border-right:none}
+.stat span{display:block;font-size:13px;color:var(--muted)}
+.stat b{display:block;font:700 26px/1.15 var(--display);font-variant-numeric:tabular-nums;margin:2px 0}
+.stat small{font-size:13px;color:var(--muted)}
+.scroll{overflow-x:auto;margin:14px 0;border:1px solid var(--line);border-radius:12px;background:var(--paper)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th{text-align:left;font:600 12px/1.3 var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--soft);padding:10px 12px;white-space:nowrap}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+td.num,th.num{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.yes{color:var(--accent);font-weight:700}.no{color:var(--muted)}.part{color:var(--warn);font-weight:600}.low{color:var(--bad);font-weight:700}
+.status{display:inline-block;font:600 12px/1 var(--body);padding:5px 8px;border-radius:6px;white-space:nowrap}
+.s-lead{background:var(--soft);color:var(--muted)}.s-go{background:var(--info-soft);color:var(--info)}.s-win{background:var(--accent-soft);color:var(--accent)}.s-stop{background:var(--bad-soft);color:var(--bad)}
+.journey{list-style:none;padding:0;margin:18px 0;display:grid;gap:10px;counter-reset:st}
+.journey li{display:grid;grid-template-columns:44px 170px minmax(0,1fr);gap:14px;align-items:start;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.journey li::before{counter-increment:st;content:counter(st);font:700 20px/1 var(--display);color:var(--accent);padding-top:4px}
+.journey .who{font-size:13px;color:var(--muted)}
+.page{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:20px 22px;margin:18px 0}
+.page-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;margin-bottom:10px}
+.page-h h3{margin:0}
+.page dl{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 18px;margin:0;font-size:15px}
+.page dt{font-weight:600;color:var(--muted)}
+.page dd{margin:0}
+.page dd ul{margin:0;padding-left:18px}
+.check{list-style:none;padding:0;margin:0}
+.check li{padding:5px 0 5px 28px;position:relative}
+.check li::before{content:"";position:absolute;left:4px;top:11px;width:12px;height:12px;border:2px solid var(--accent);border-radius:3px}
+.time{font:600 12px/1 var(--mono);color:var(--accent);display:block;margin:14px 0 4px}
+pre.mermaid{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:16px;overflow-x:auto;margin:16px 0}
+.tbl-name{font:600 14px/1.3 var(--mono);color:var(--ink);white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
+ol.steps{padding-left:22px}ol.steps li{margin:6px 0;max-width:70ch}
+.formula{font:500 14px/1.5 var(--mono);background:var(--soft);border-radius:8px;padding:10px 12px;margin:8px 0;max-width:76ch;overflow-x:auto}
+footer{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (max-width:900px){.wrap{grid-template-columns:minmax(0,1fr);gap:0}nav.toc{position:static;margin-bottom:24px}.grid3{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stat:nth-child(2){border-right:none}.stat:nth-child(-n+2){border-bottom:1px solid var(--line)}}
+@media (max-width:640px){.grid2{grid-template-columns:minmax(0,1fr)}.journey li{grid-template-columns:32px minmax(0,1fr)}.journey li > :nth-child(2){grid-column:2}.page dl{grid-template-columns:minmax(0,1fr)}.page dt{margin-top:6px}}
+</style>
+
+<div class="wrap">
+<nav class="toc" aria-label="Contents">
+  <b>Contents</b>
+  <a href="#job">1. What the hub is for</a>
+  <a href="#team">2. Who does what</a>
+  <a href="#journey">3. A creator’s journey</a>
+  <a href="#rules">4. The rules</a>
+  <a href="#rhythm">5. Daily and weekly rhythm</a>
+  <a href="#pages">6. The seven pages</a>
+  <a href="#metrics">7. Metric dictionary</a>
+  <a href="#data">8. Database map</a>
+  <a href="#flow">9. How data moves</a>
+  <a href="#build">10. Build order</a>
+  <a href="#ask">11. Decisions</a>
+</nav>
+
+<main>
+<header class="hero">
+  <span class="kicker">AdtreeGO CRM Platform · TTLS Operations</span>
+  <h1>Acquisition Hub Blueprint</h1>
+  <p class="lede">How the Creator Acquisition team finds new creators, onboards them, and gets them posting, and how the system counts that work. Written for the CA team first, and for the people who will build it second.</p>
+  <div class="meta"><span class="pill">Module 1 of 9 · from the TTLS App flowchart</span><span class="pill">Version 4 · 3 Nov 2026 · rules agreed with the CA team</span>
+    <span class="pill ok">Exists today</span><span class="pill new">New, to build</span><span class="pill ask">Still open</span></div>
+</header>
+
+<section id="job">
+  <h2><span class="n">1</span>What the hub is for</h2>
+  <p class="sub">One job: onboard enough creators at each level every month, with clean records, without two people chasing the same creator, and pay incentives only for work that was delivered.</p>
+  <div class="grid3">
+    <div class="box"><h4>Find</h4><p>Build a clean list of creators worth contacting. Every name is checked against the roster, other CAs and other agencies before anyone calls.</p></div>
+    <div class="box"><h4>Onboard</h4><p>Contact, convince, invite and log the creator with a complete record. The TikTok back end then confirms the link.</p></div>
+    <div class="box"><h4>Activate</h4><p>A creator on a deal must deliver the agreed posts or LIVE sessions. The hub watches the first 30 days and hands creators over to Creator Managers.</p></div>
+  </div>
+  <div class="callout"><b>The number the team is judged on</b>Creators onboarded against the targets the CA Lead sets for the month in Setup (section 4.6), by level, industry, city or person. November targets are not set yet. For reference, October was L1 420, L2 490, L3 31, L4 19, LIVE 107. L0 creators are logged and shown, but do not count toward a target.</div>
+
+  <h3>October 2026 in numbers, from the tracker</h3>
+  <div class="stats">
+    <div class="stat"><span>Target</span><b>1,067</b><small>35 a day</small></div>
+    <div class="stat"><span>Onboarded, team log</span><b>396</b><small>37% · 439 with L0</small></div>
+    <div class="stat"><span>Linked, TikTok back end</span><b>618</b><small>58% · 921 with L0</small></div>
+    <div class="stat"><span>L2 onboarded vs target</span><b class="low">24 / 490</b><small>5% · the biggest gap</small></div>
+  </div>
+  <p>Three things in October shape the rules below: the team log and the TikTok back end disagree by more than 200 creators, 26 of 441 logged records miss a phone or an industry, and the level the target needs most (L2) is the one the team onboards least.</p>
+</section>
+
+<section id="team">
+  <h2><span class="n">2</span>Who does what</h2>
+  <p class="sub">The team is FTE CAs and interns, working in pods, one pod per creator level. Each month the CA Lead decides who is in which pod and sets the targets. The table shows how October was staffed, for reference.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Pod (October)</th><th class="num">CAs</th><th class="num">Oct target</th><th class="num">Per day</th><th class="num">Per CA per day</th><th>Typical offer</th></tr></thead>
+    <tbody>
+      <tr><td>L1</td><td class="num">6</td><td class="num">420</td><td class="num">13.5</td><td class="num">3</td><td>No cash, benefits only</td></tr>
+      <tr><td>L2</td><td class="num">2</td><td class="num">490</td><td class="num">15.8</td><td class="num">8</td><td>Rp 150k to 400k for 5 videos</td></tr>
+      <tr><td>L3</td><td class="num">2</td><td class="num">31</td><td class="num">1.0</td><td class="num">1</td><td>Rp 2.5m to 4m for 10 to 15 videos, or videos + 10 LIVE sessions</td></tr>
+      <tr><td>L4</td><td class="num">2</td><td class="num">19</td><td class="num">0.6</td><td class="num">1</td><td>Rp 2m to 4m for 10 to 35 videos, LIVE sessions or photo slides</td></tr>
+      <tr><td>LIVE (Dining LS)</td><td class="num">2</td><td class="num">107</td><td class="num">3.5</td><td class="num">2</td><td>Gas Live: Rp 350k for 10 valid sessions a month</td></tr>
+    </tbody>
+  </table></div>
+  <div class="grid3">
+    <div class="box"><span class="role-tag">CA Lead</span><h4>Plans and approves</h4><ul><li>Sets level targets and pods with the Head each month</li><li>Assigns leads to interns, reviews pace every morning</li><li>Settles duplicate and credit disputes</li><li>Approves deals up to the limit</li></ul></div>
+    <div class="box"><span class="role-tag">CA</span><h4>Finds and onboards</h4><ul><li>Mines and claims leads for their pod’s level</li><li>Contacts, follows up, sends TikTok invites</li><li>Logs every onboarding with a complete record</li><li>Proposes deals, checks them in the Impact Calculator</li></ul></div>
+    <div class="box"><span class="role-tag">Program owner (Ops)</span><h4>Owns the incentive budget</h4><ul><li>Sets the monthly incentive programs (“weapons”)</li><li>Watches budget used per program</li><li>Releases payments when the agreed posts are delivered</li></ul></div>
+  </div>
+
+  <h3 id="names">2.1 Team names: FTE CAs and interns</h3>
+  <p>The CA Lead keeps the list of people the hub assigns work to, the same way the Databank’s Expiring page keeps its team names. A name is a person, not a login. Leads, targets, claims and onboardings are given to names.</p>
+  <div class="grid2">
+    <div class="box"><span class="role-tag">FTE CA</span><h4>Own login</h4><p>The CA’s own work email is linked to their name. They open the hub and see “Me” by default: their leads, their targets, their onboardings.</p></div>
+    <div class="box"><span class="role-tag">CA Intern</span><h4>Shared login, own name</h4><p>All interns (10 or more) use one shared intern login email. After signing in, the intern picks <b>Who is working?</b> from the names the CA Lead linked to that login. Everything they do is saved with that name and the login. They can switch name without signing out, for example when two interns share one laptop.</p></div>
+  </div>
+  <div class="scroll"><table>
+    <thead><tr><th>Field on a name</th><th>What it is for</th></tr></thead>
+    <tbody>
+      <tr><td>Name</td><td>How the person appears everywhere: lists, targets, Daily Tracker. Renaming keeps the history.</td></tr>
+      <tr><td>Type</td><td>FTE CA or Intern. Interns never see money; FTE CAs see their own deals.</td></tr>
+      <tr><td>Login emails</td><td>One or more. One FTE email links to one name. The shared intern email links to every intern name.</td></tr>
+      <tr><td>Pod this month</td><td>L1, L2, L3, L4 or LIVE. Changes month to month without losing old credit.</td></tr>
+      <tr><td>Coverage</td><td>Cities, industries and levels this person works. Empty means all. Used for lead assignment and auto-assign.</td></tr>
+      <tr><td>Active</td><td>Switch off when someone leaves. Their open leads go back to “Not assigned”; their credit stays.</td></tr>
+      <tr><td>Notes</td><td>Start date, schedule, anything the CA Lead wants to remember.</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><b>Assign:</b> the CA Lead gives leads to a name one by one, or ticks many and assigns them in bulk.</li>
+    <li><b>Auto-assign:</b> unassigned leads go to the active name whose coverage matches, with the fewest open leads. It never overwrites an assignment someone made by hand.</li>
+    <li><b>Filters:</b> every list has “Assigned to” with Me, each name, and Not assigned.</li>
+  </ul>
+  <div class="callout warn"><b>Shared login, separate credit</b>Because interns share a login, the name picked at the start of the session gets the credit. Each change records both the login and the name, so the CA Lead can see who did what, and picking someone else’s name shows up in the history.</div>
+  <div class="scroll"><table>
+    <thead><tr><th>Can they…</th><th>CA Lead</th><th>CA</th><th>CA Intern</th><th>Head / CEO</th><th>Ops</th><th>Finance</th></tr></thead>
+    <tbody>
+      <tr><td>See every pod’s numbers</td><td class="yes">Yes</td><td class="part">Own + pod totals</td><td class="no">Assigned leads only</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="no">No</td></tr>
+      <tr><td>Create team names, link logins, set pods</td><td class="yes">Yes</td><td class="no">No</td><td class="no">No</td><td class="no">No</td><td class="no">No</td><td class="no">No</td></tr>
+      <tr><td>Assign leads to names, run auto-assign</td><td class="yes">Yes</td><td class="no">No</td><td class="no">No</td><td class="no">No</td><td class="no">No</td><td class="no">No</td></tr>
+      <tr><td>Set targets</td><td class="part">Draft</td><td class="no">See own</td><td class="no">See own</td><td class="yes">Approve</td><td class="no">No</td><td class="no">No</td></tr>
+      <tr><td>Add leads, claim, log contact, log onboarding</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="part">Log contact only</td><td class="no">No</td><td class="no">No</td><td class="no">No</td></tr>
+      <tr><td>Release someone else’s claim, change credit</td><td class="yes">With a reason</td><td class="no">Request only</td><td class="no">No</td><td class="no">No</td><td class="no">No</td><td class="no">No</td></tr>
+      <tr><td>See deal amounts</td><td class="yes">Yes</td><td class="yes">Own deals</td><td class="no">No</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td></tr>
+      <tr><td>Approve a deal</td><td class="part">Within program price</td><td class="no">No</td><td class="no">No</td><td class="part">Above program price</td><td class="part">Budget check</td><td class="no">No</td></tr>
+      <tr><td>Set programs and budgets</td><td class="no">Propose</td><td class="no">No</td><td class="no">No</td><td class="yes">Approve</td><td class="yes">Yes</td><td class="no">No</td></tr>
+      <tr><td>Pay a delivered deal</td><td class="no">No</td><td class="no">No</td><td class="no">No</td><td class="no">No</td><td class="part">Release</td><td class="yes">Pay</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="journey">
+  <h2><span class="n">3</span>A creator’s journey through the hub</h2>
+  <p class="sub">Every lead sits in exactly one stage. The stage changes only by a person’s action or by a daily data check, and every change is logged with who and when.</p>
+  <ol class="journey">
+    <li><span><span class="status s-lead">Mined</span></span><span>Added to the list from a source, already checked for duplicates. <span class="who">Anyone in CA</span></span></li>
+    <li><span><span class="status s-go">Claimed</span></span><span>A CA owns the lead. Nobody else can contact it while the claim is open. <span class="who">CA, or CA Lead for interns</span></span></li>
+    <li><span><span class="status s-go">Contacted</span></span><span>First message sent. Logged automatically from the WhatsApp outreach tool, or by hand. <span class="who">CA, CA Intern</span></span></li>
+    <li><span><span class="status s-go">Interested</span></span><span>The creator wants to join. If they ask for money, the CA proposes a deal (amount + scope of work) and checks it in the Impact Calculator. <span class="who">CA</span></span></li>
+    <li><span><span class="status s-go">Invited</span></span><span>The TikTok GO invite is sent. Same as the Databank status “Invited”. <span class="who">CA</span></span></li>
+    <li><span><span class="status s-go">Onboarded</span></span><span>The CA logs the onboarding: join date, level, industry, city, phone, and the deal if there is one. Only a complete record counts. <span class="who">CA</span></span></li>
+    <li><span><span class="status s-win">Linked</span></span><span>The TikTok back end shows the creator as Linked. The onboard is confirmed and the credit is fixed (section 4). <span class="who">Daily data check</span></span></li>
+    <li><span><span class="status s-win">Delivering</span></span><span>Creators on a deal post the agreed videos or LIVE sessions; the system counts them from the link date. <span class="who">Daily data check</span></span></li>
+    <li><span><span class="status s-win">Handed over</span></span><span>Day 31: the creator moves into a CM’s book. The CA keeps the credit. Deal payments continue until delivered. <span class="who">Automatic, CM confirms</span></span></li>
+  </ol>
+  <p><b>Ways out:</b> <span class="status s-stop">Not interested</span> <span class="status s-stop">No response</span> (3 tries over 7 days) <span class="status s-stop">Invite failed</span> <span class="status s-stop">Not confirmed</span> (no back-end link within 7 days) <span class="status s-stop">Duplicate</span> <span class="status s-stop">Claim expired</span>. A lead that leaves goes back to the pool after 60 days, unless it was marked Duplicate.</p>
+  <pre class="mermaid">
+stateDiagram-v2
+  direction LR
+  [*] --> Mined
+  Mined --> Claimed: CA claims
+  Claimed --> Contacted: first message
+  Claimed --> Mined: claim expires
+  Contacted --> Interested: replies yes
+  Contacted --> NoResponse: 3 tries, 7 days
+  Interested --> Invited: TikTok invite sent
+  Invited --> Onboarded: CA logs complete record
+  Invited --> InviteFailed: invite fails
+  Onboarded --> Linked: Total Creator Data shows Linked
+  Onboarded --> NotConfirmed: no link in 7 days
+  Linked --> Delivering: deal starts
+  Linked --> HandedOver: day 31, no deal
+  Delivering --> HandedOver: day 31
+  NoResponse --> Mined: after 60 days
+  </pre>
+</section>
+
+<section id="rules">
+  <h2><span class="n">4</span>The rules</h2>
+  <p class="sub">These rules decide what counts, who gets the credit, and what gets paid. They run inside the system, so nobody has to argue about them in a chat group.</p>
+
+  <h3>4.1 What counts as an onboard</h3>
+  <ol class="steps">
+    <li><b>The record is complete.</b> Phone (WhatsApp) and industry are filled. This is the rule the October Team Performance tab already uses. The app refuses to save an onboarding without them.</li>
+    <li><b>The level is set.</b> L0 to L4 at the join date, with LIVE (Dining LS) as its own pod. L0 is logged and shown as “with L0”, but never counts toward the target.</li>
+    <li><b>Total Creator Data confirms it.</b> BI uploads TikTok’s Total Creator Data every day through the Databank importer, the same upload that sets a creator to Linked in the Databank. When the creator shows as Linked there within 7 days of the join date <span class="pill ask">7 days still open</span>, the onboard is confirmed. Until then it shows as pending; after that it becomes Not confirmed.</li>
+    <li><b>Once per creator per link.</b> The same creator logged twice, or by two CAs, counts once (section 4.4).</li>
+  </ol>
+
+  <h3>4.2 Team log against TikTok back end</h3>
+  <p>The October tracker kept two daily reports side by side: what the team logged, and what the TikTok back end showed. The app does the same every night, per level and per day, and lists the difference:</p>
+  <div class="scroll"><table>
+    <thead><tr><th>October</th><th class="num">L0</th><th class="num">L1</th><th class="num">L2</th><th class="num">L3</th><th class="num">L4</th><th class="num">Counted</th></tr></thead>
+    <tbody>
+      <tr><td>Team log</td><td class="num">43</td><td class="num">363</td><td class="num">24</td><td class="num">5</td><td class="num">4</td><td class="num">396</td></tr>
+      <tr><td>TikTok back end</td><td class="num">303</td><td class="num">563</td><td class="num">45</td><td class="num">10</td><td class="num">0</td><td class="num">618</td></tr>
+      <tr><td>Not logged by the team</td><td class="num">260</td><td class="num">200</td><td class="num">21</td><td class="num">5</td><td class="num">-</td><td class="num">222</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><b>Linked but not logged:</b> creators Total Creator Data shows that no CA logged. Their credit stays empty for now: they are listed on the Daily Tracker so the gap is visible, but they count for nobody.</li>
+    <li><b>Logged but not linked:</b> the CA logged it, the back end does not show it after 7 days. The CA checks the invite.</li>
+    <li><b>Level differs:</b> the back end level wins for counting; the CA’s level is kept for reference.</li>
+  </ul>
+
+  <h3>4.3 Duplicate check, before anyone makes contact</h3>
+  <p>When a lead is added, the system checks it in this order and stops at the first match. One WhatsApp number on several accounts is fine and is not checked (one person often runs several shops).</p>
+  <ol class="steps">
+    <li><b>Already our creator.</b> The username or TikTok UID is in <code>master_pool.creator_management</code> with status Linked. Blocked.</li>
+    <li><b>Renamed account.</b> The username was renamed from or to one of our creators (<code>master_pool.creator_identity_log</code>). Blocked, shows the current name.</li>
+    <li><b>Claimed by another CA.</b> An open claim exists. Blocked, shows who holds it and until when.</li>
+    <li><b>With another agency.</b> Blocked from CA, goes to Partnership instead.</li>
+    <li><b>Linked with us before.</b> Allowed, but it counts as Renewal, not as new. Incubation usually owns these.</li>
+  </ol>
+
+  <h3>4.4 Claims and credit</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>Rule</th><th>Value</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>A claim locks a lead to one CA</td><td>14 days</td><td>Long enough to get a reply and an invite out.</td></tr>
+      <tr><td>First contact must be logged within</td><td>3 working days</td><td>Stops hoarding. Otherwise the claim drops back to the pool.</td></tr>
+      <tr><td>Open claims per CA at once</td><td>60</td><td>Keeps good leads available for everyone.</td></tr>
+      <tr><td>Who gets the credit</td><td>The open claim; if none, the last logged contact within 30 days before linking</td><td>One clear owner per onboard.</td></tr>
+      <tr><td>Creator type</td><td>New, Renewal, Rebind (from an agency). Linked with no CA involved: left empty for now</td><td>Only New counts toward a CA’s target.</td></tr>
+      <tr><td>Changing credit or type</td><td>CA Lead only, with a written reason, kept in history</td><td>For late logs, leave and mistakes.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>4.5 Deals: bound cash with a scope of work</h3>
+  <p>Bound cash is paid to the creator, for an agreed scope of work, out of a monthly incentive program. It is not a bonus to the CA.</p>
+  <ul>
+    <li><b>Every deal names its program</b> (Paid per Post, Gas Live, city program) and a scope of work in units the system can count: videos (VT), LIVE sessions (LS), photo slides.</li>
+    <li><b>Within the program price</b> (for example Rp 150k for an L2 Dining SV creator) the CA Lead approves. Above it, the Head approves. In October several L3 and L4 deals were above the program price.</li>
+    <li><b>Budget check:</b> a deal cannot be approved if its program has no budget left that month.</li>
+    <li><b>Payment after delivery:</b> the system counts videos and LIVE sessions posted from the link date. When the scope is met, Ops releases the payment and Finance pays. A deal that is not delivered simply stays open; there is no automatic deadline or follow-up for it.</li>
+  </ul>
+  <div class="scroll"><table>
+    <thead><tr><th>October program</th><th>Industry · level</th><th class="num">Slots</th><th class="num">Price</th><th>Requirement</th><th>Scope</th></tr></thead>
+    <tbody>
+      <tr><td>Paid per Post</td><td>Accommodation · L2</td><td class="num">130</td><td class="num">-</td><td>Qualified video, once</td><td>30 videos a month</td></tr>
+      <tr><td>Paid per Post</td><td>Accommodation · L3</td><td class="num">17</td><td class="num">Rp 1,000,000</td><td>Qualified video, once</td><td>10 videos a month</td></tr>
+      <tr><td>Paid per Post</td><td>Accommodation · L4</td><td class="num">9</td><td class="num">Rp 2,000,000</td><td>Qualified video, once</td><td>10 videos a month</td></tr>
+      <tr><td>Paid per Post</td><td>Dining SV · L2</td><td class="num">180</td><td class="num">Rp 150,000</td><td>Qualified video, once</td><td>30 videos a month</td></tr>
+      <tr><td>Paid per Post</td><td>Dining SV · L3</td><td class="num">14</td><td class="num">Rp 1,000,000</td><td>Qualified video, once</td><td>10 videos a month</td></tr>
+      <tr><td>Paid per Post</td><td>Dining SV · L4</td><td class="num">10</td><td class="num">Rp 2,500,000</td><td>Qualified video, once</td><td>10 videos a month</td></tr>
+      <tr><td>Gas Live!</td><td>Dining LS · L2+</td><td class="num">107</td><td class="num">Rp 350,000</td><td>10 LIVE sessions</td><td>10 valid sessions a month</td></tr>
+    </tbody>
+  </table></div>
+  <div class="callout info"><b>Gas Live leaderboard</b>The monthly LIVE leaderboard (two tiers in October: new Lv.2+ creators at Rp 350k, and Lv.1 creators who did not go LIVE in September at Rp 250k, ranked by valid sessions) is run in Program &amp; Leaderboard. The Acquisition Hub only feeds it the LIVE pod’s new creators.</div>
+
+  <h3 id="targets">4.6 Target setup</h3>
+  <p>Targets are not fixed in this document. Each month the CA Lead sets them in <b>Setup → Targets</b>, the Head approves, and every page measures against them. November targets will be set there.</p>
+  <p>A target is one line: <b>a metric</b>, <b>a scope</b>, <b>a period</b>, <b>a value</b> and <b>a note</b>.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Part</th><th>Choices</th></tr></thead>
+    <tbody>
+      <tr><td>Metric</td><td>Any metric in section 7: onboarded, onboarded with L0, confirmed, contacts, interested, invites sent, active within 7, 14 or 30 days, record completeness, deals delivered, budget used, LIVE sessions</td></tr>
+      <tr><td>Scope</td><td>Any mix of: level or pod, industry, city or region, team name (an FTE CA or an intern), program. Empty means all</td></tr>
+      <tr><td>Period</td><td>A month, or a custom date range for a short push (for example two weeks in one city)</td></tr>
+      <tr><td>Value</td><td>A count, a percentage or an amount, with a per-day pace worked out for you</td></tr>
+      <tr><td>Note</td><td>Why this target exists and what to focus on, shown next to the number on every page that uses it</td></tr>
+      <tr><td>Status</td><td>Draft → Approved → Active. Every change keeps who, when, old value and new value</td></tr>
+    </tbody>
+  </table></div>
+  <p class="sub" style="margin:14px 0 6px">How target lines can look <span class="pill ask">example values, not real targets</span></p>
+  <div class="scroll"><table>
+    <thead><tr><th>Metric</th><th>Level</th><th>Industry</th><th>City</th><th>Who</th><th>Period</th><th class="num">Value</th><th>Note</th></tr></thead>
+    <tbody>
+      <tr><td>Onboarded</td><td>L2</td><td>Dining SV</td><td>Bandung</td><td>Whole team</td><td>1 to 30 Nov</td><td class="num">120</td><td>New merchants opening, L2 was 5% of target in October</td></tr>
+      <tr><td>Onboarded</td><td>L1</td><td>All</td><td>All</td><td>Intern name</td><td>November</td><td class="num">60</td><td>First full month</td></tr>
+      <tr><td>Contacts</td><td>All</td><td>All</td><td>All</td><td>Each FTE CA</td><td>November</td><td class="num">40 / day</td><td>Keeps the funnel full for L2 and L3</td></tr>
+      <tr><td>Active within 14 days</td><td>All</td><td>All</td><td>All</td><td>Whole team</td><td>November</td><td class="num">60%</td><td>Onboard creators who will post, not just sign</td></tr>
+      <tr><td>Onboarded</td><td>LIVE</td><td>Dining LS</td><td>Surabaya</td><td>LIVE pod</td><td>10 to 23 Nov</td><td class="num">25</td><td>Two-week Gas Live push</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><b>Copy last month</b> to start, then adjust values and notes.</li>
+    <li><b>Coverage check:</b> the page shows whether person targets add up to the team target, and flags a gap, for example “person targets add up to 410 of the team’s 490 at L2”.</li>
+    <li><b>Pace for every line:</b> projected period end and required daily pace use the formulas in section 7.</li>
+    <li><b>Lines do not double count:</b> a city or person target is a slice of the team target, never added on top of it.</li>
+  </ul>
+</section>
+
+<section id="rhythm">
+  <h2><span class="n">5</span>Daily and weekly rhythm</h2>
+  <p class="sub">What each person opens, in what order. If everyone follows this, the numbers stay true without anyone updating a spreadsheet.</p>
+  <div class="grid2">
+    <div class="box"><span class="role-tag">CA · every working day</span>
+      <span class="time">09:00</span><ul class="check"><li>Overview: your pod’s pace and today’s target per CA</li><li>Creator Mining: claim today’s leads for your level</li></ul>
+      <span class="time">09:30 to 12:00</span><ul class="check"><li>Contact new claims (the outreach tool logs sent messages)</li><li>Reply to creators who answered overnight</li></ul>
+      <span class="time">13:00 to 16:00</span><ul class="check"><li>Send invites; propose deals for L2 and above</li><li>Log each onboarding the same day, with phone and industry</li><li>Message creators on a deal who have not posted yet</li></ul>
+      <span class="time">Before 17:00</span><ul class="check"><li>Daily Tracker: fix anything shown as incomplete or not confirmed</li></ul></div>
+    <div class="box"><span class="role-tag">CA Lead</span>
+      <span class="time">Daily, 09:00</span><ul class="check"><li>Overview: each pod’s run rate and required daily pace</li><li>Daily Tracker: incomplete records and onboards not yet confirmed</li><li>Approve deals within program price</li><li>Assign the day’s leads to names (FTE CAs and interns), or run auto-assign</li></ul>
+      <span class="time">Monday</span><ul class="check"><li>Program budgets: usage per program, slow or overspent programs</li><li>Deals approved last week, and deals delivered and waiting for Ops</li><li>Move CAs between pods if a level is far behind (L2 in October)</li></ul>
+      <span class="time">Last week of the month</span><ul class="check"><li>Update team names, coverage and pods for next month</li><li>Copy last month’s targets in Setup, adjust values and notes, send to the Head</li><li>Propose next month’s programs with Ops</li></ul></div>
+  </div>
+</section>
+
+<section id="pages">
+  <h2><span class="n">6</span>The seven pages</h2>
+  <p class="sub">Each page answers one question. Every tab of the October tracker has a home in the app, so the spreadsheet can be retired. One extra Setup page, for the CA Lead, holds team names and targets.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>October tracker tab</th><th>Goes to</th><th>Becomes</th></tr></thead>
+    <tbody>
+      <tr><td>Internal Target</td><td>Setup, Overview</td><td>Targets set in Setup; pace per target line on the Overview</td></tr>
+      <tr><td>Target vs Actual (internal + back end)</td><td>Overview, Daily Tracker</td><td>Nightly team log vs TikTok back end, per level and day</td></tr>
+      <tr><td>Team Performance Tracker</td><td>Daily Tracker</td><td>Onboards per CA per day, complete records only</td></tr>
+      <tr><td>Location Summary</td><td>Overview</td><td>Onboards per day for the five core cities and other regions</td></tr>
+      <tr><td>Summary Onboarding, Level 1 to 4</td><td>Creator Mining (onboarding form)</td><td>One onboarding log, filtered by level instead of copied into four tabs</td></tr>
+      <tr><td>Weapons, Spending Tracker</td><td>Bound Cash &amp; Programs</td><td>Program catalogue with live budget used</td></tr>
+      <tr><td>Program Live October</td><td>Program &amp; Leaderboard</td><td>Gas Live leaderboard (another module)</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="page" id="p-overview"><div class="page-h"><h3>Overview</h3><span class="pill">CA Lead · CA · Head</span></div>
+    <dl><dt>Answers</dt><dd>Are we on pace for this month’s target at every level, and where are we short?</dd>
+      <dt>Shows</dt><dd><ul><li>Pace table for every active target line: target, actual, achievement, projected period end, run rate, required daily pace, and the target’s note</li><li>Team log vs back end totals, with and without L0</li><li>Onboards by core city (Jakarta, Bandung, Surabaya, Bali, Yogyakarta, other) and by industry</li><li>Newly onboarded creators with level, type and posts so far</li></ul></dd>
+      <dt>Actions</dt><dd>Open a creator’s profile. CA Lead: change credit or type with a reason.</dd>
+      <dt>Reads from</dt><dd><code>acquisition_hub.onboarding</code>, <code>acquisition_hub.target</code>, <code>acquisition_hub.daily_count</code>, <code>acquisition_hub.attribution</code></dd></dl></div>
+
+  <div class="page" id="p-tracker"><div class="page-h"><h3>Daily Tracker</h3><span class="pill">CA Lead · CA</span></div>
+    <dl><dt>Answers</dt><dd>Who onboarded how many each day, and does the back end agree?</dd>
+      <dt>Shows</dt><dd><ul><li>Grid: one row per CA, one column per day, complete onboards only</li><li>Per level per day: team log, back end, difference</li><li>Three action lists: incomplete records, logged but not linked, linked but not logged</li><li>Funnel per CA: contacts → interested → invited → onboarded</li></ul></dd>
+      <dt>Actions</dt><dd>Complete a record · open a creator’s profile. Linked-but-not-logged creators are shown for information only, with no credit.</dd>
+      <dt>Reads from</dt><dd><code>acquisition_hub.onboarding</code>, <code>acquisition_hub.daily_count</code>, <code>acquisition_hub.outreach_event</code></dd></dl></div>
+
+  <div class="page" id="p-mining"><div class="page-h"><h3>Creator Mining</h3><span class="pill">CA · CA Intern (assigned only)</span></div>
+    <dl><dt>Answers</dt><dd>Who should I contact next, is it safe to, and how do I log an onboarding?</dd>
+      <dt>Shows</dt><dd><ul><li>Lead list for your pod’s level, ranked by fit score, with the duplicate check result</li><li>Mining box: type a username, see at once if it is new, claimed, ours, or renamed</li><li>Onboarding form: the same fields as the October sheet, with phone and industry required</li></ul></dd>
+      <dt>Actions</dt><dd>Add a lead · claim · release · log a contact · mark Interested · log onboarding</dd>
+      <dt>Reads and writes</dt><dd><code>acquisition_hub.lead</code>, <code>acquisition_hub.lead_claim</code>, <code>acquisition_hub.outreach_event</code>, <code>acquisition_hub.onboarding</code></dd></dl></div>
+
+  <div class="page" id="p-calc"><div class="page-h"><h3>Impact Calculator</h3><span class="pill">CA · CA Lead</span></div>
+    <dl><dt>Answers</dt><dd>Is this creator worth the deal they are asking for?</dd>
+      <dt>Shows</dt><dd><ul><li>Inputs from the creator: monthly Video GMV, share from new videos, LIVE GMV</li><li>The deal: bound cash, monthly fee, scope of work; the program price for that industry and level</li><li>Verdict, payback month, the most you should offer, and whether Head approval is needed</li></ul></dd>
+      <dt>How it counts</dt><dd>Only GMV that will be new for us: LIVE in full, Video only from videos posted after joining. Months 1 and 2 run at 60% and 85% while the creator ramps up.</dd>
+      <dt>Actions</dt><dd>Turn a check into a deal proposal for approval.</dd>
+      <dt>Writes</dt><dd><code>acquisition_hub.impact_check</code>, <code>acquisition_hub.deal</code></dd></dl></div>
+
+  <div class="page" id="p-partner"><div class="page-h"><h3>Partnership</h3><span class="pill">CA Lead · Head</span></div>
+    <dl><dt>Answers</dt><dd>Which agency partners bring creators who are active and sell?</dd>
+      <dt>Shows</dt><dd>Creators per agency, active rate, Lv.2 and above, GMV, fee owed. In October every onboard went under Adtree Digital Indonesia, so this page starts small.</dd>
+      <dt>Actions</dt><dd>Edit agency terms. Rebind creators land here, not in CA targets.</dd>
+      <dt>Reads from</dt><dd><code>master_pool.agency_map</code>, <code>acquisition_hub.agency_terms</code>, <code>master_pool.creator_management</code></dd></dl></div>
+
+  <div class="page" id="p-bound"><div class="page-h"><h3>Bound Cash &amp; Programs</h3><span class="pill">CA (own deals) · CA Lead · Ops · Finance</span></div>
+    <dl><dt>Answers</dt><dd>Which programs are running, how much budget is left, and which deals are ready to pay?</dd>
+      <dt>Shows</dt><dd><ul><li>Program catalogue for the month (the “weapons”): industry, level, slots, price, requirement, scope, budget, owner</li><li>Budget used per program. October: L3+L4 paid per post 93%, Dining SV L2 43%, city program 44%, Gas Live 14%</li><li>Deals: creator, amount, scope, delivered so far, stage</li></ul></dd>
+      <dt>Actions</dt><dd>Approve a deal (your level of approval) · release a delivered deal (Ops) · mark paid (Finance) · set next month’s programs</dd>
+      <dt>Hidden from</dt><dd>CA Interns.</dd>
+      <dt>Reads and writes</dt><dd><code>acquisition_hub.program</code>, <code>acquisition_hub.deal</code>, <code>acquisition_hub.deal_payment</code>; agreed amounts also go to <code>master_pool.creator_deal</code>.</dd></dl></div>
+
+  <div class="page" id="p-active"><div class="page-h"><h3>New Active Rate</h3><span class="pill">CA Lead · CA</span></div>
+    <dl><dt>Answers</dt><dd>Do the creators we onboard start posting, and do deal creators deliver?</dd>
+      <dt>Shows</dt><dd><ul><li>Active within 7, 14 and 30 days, by join week, by CA and by pod</li><li>Linked creators with no post yet, longest wait first</li><li>Deal creators: scope delivered vs agreed, days left</li></ul></dd>
+      <dt>Actions</dt><dd>Send a reminder (WhatsApp template) · add a follow-up task.</dd>
+      <dt>Reads from</dt><dd><code>acquisition_hub.activation</code>, <code>acquisition_hub.deal</code></dd></dl></div>
+
+  <div class="page" id="p-setup"><div class="page-h"><h3>Setup: Team &amp; Targets</h3><span class="pill">CA Lead · Head approves targets · Admin</span></div>
+    <dl><dt>Answers</dt><dd>Who is on the team this month, what do they cover, and what are we aiming for?</dd>
+      <dt>Team tab</dt><dd><ul><li>List of names: type (FTE CA or Intern), login emails, pod, coverage, open leads, last activity, active</li><li>Add, rename, switch off; link one or more login emails; set coverage inline</li><li>Shared intern login: see which intern names are linked to it</li></ul></dd>
+      <dt>Targets tab</dt><dd><ul><li>Target lines for the period: metric, scope, period, value, note, status</li><li>Copy last month · coverage check (person targets vs team target) · send for approval</li><li>History of every change</li></ul></dd>
+      <dt>Assign tab</dt><dd>Unassigned leads with bulk assign and auto-assign by coverage.</dd>
+      <dt>Reads and writes</dt><dd><code>acquisition_hub.team_name</code>, <code>acquisition_hub.target</code>, <code>acquisition_hub.target_history</code>, <code>acquisition_hub.lead</code></dd></dl></div>
+</section>
+
+<section id="metrics">
+  <h2><span class="n">7</span>Metric dictionary</h2>
+  <p class="sub">One definition per number, used on every page. These are the formulas of the October tracker, written down once.</p>
+  <div class="formula">Projected period end = actual ÷ days past × days in period<br>Run rate = projected period end ÷ target<br>Required daily pace = (target − actual) ÷ days left<br>Target per person per day = round up (target ÷ days in period ÷ people in scope)</div>
+  <p>Every metric in this table can be used in a target line (section 4.6), except the fit score.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Metric</th><th>Definition</th><th>Source</th><th>Refresh</th></tr></thead>
+    <tbody>
+      <tr><td>Onboarded</td><td>Complete onboarding records (phone and industry filled) with a join date in the period, level L1 to L4 or LIVE pod</td><td><code>onboarding</code></td><td>Live</td></tr>
+      <tr><td>Onboarded with L0</td><td>Onboarded plus L0 records</td><td><code>onboarding</code></td><td>Live</td></tr>
+      <tr><td>Confirmed</td><td>Onboarded and shown as Linked in the back end within 7 days</td><td><code>onboarding</code>, <code>creator_management</code></td><td>Nightly</td></tr>
+      <tr><td>Achievement</td><td>Actual ÷ target, for every active target line</td><td><code>target</code></td><td>Live</td></tr>
+      <tr><td>Back-end gap</td><td>Back-end linked count − team log count, per level per day</td><td><code>daily_count</code></td><td>Nightly</td></tr>
+      <tr><td>Record completeness</td><td>Complete records ÷ all records logged</td><td><code>onboarding</code></td><td>Live</td></tr>
+      <tr><td>Active recruitment days</td><td>Days in the period with at least one onboard</td><td><code>onboarding</code></td><td>Live</td></tr>
+      <tr><td>Active within N days</td><td>Of creators linked at least N days ago: share with a first post or LIVE within N days of linking</td><td><code>activation</code></td><td>Nightly</td></tr>
+      <tr><td>Contacts, reply rate</td><td>Outbound contacts per lead per day; leads with a reply ÷ leads contacted</td><td><code>outreach_event</code></td><td>Live</td></tr>
+      <tr><td>Budget used</td><td>Sum of approved deal amounts per program ÷ program budget</td><td><code>program</code>, <code>deal</code></td><td>Live</td></tr>
+      <tr><td>Scope delivered</td><td>Videos and LIVE sessions posted since the link date ÷ the deal’s scope</td><td><code>deal</code>, ttgo tables</td><td>Nightly</td></tr>
+      <tr><td>Fit score (0 to 100)</td><td>Industry match 30, level wanted by the pod 25, city 15, followers band 15, posting in the last 30 days 15. Plain rules</td><td><code>lead</code></td><td>On add</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="data">
+  <h2><span class="n">8</span>Database map</h2>
+  <p class="sub">Creator data that already exists stays where it is, in the <code>adtree</code> database. Everything new for TTLS Operations goes into a new database, <b>TTLS Ops</b>, with one folder per module. The Acquisition Hub is the first folder.</p>
+
+  <h3>8.0 Where the tables live</h3>
+  <div class="grid2">
+    <div class="box"><span class="role-tag">New · TTLS Ops</span><h4>Database <code>ttls_ops</code></h4>
+      <ul class="mono" style="list-style:none;padding-left:0;line-height:1.9">
+        <li>ttls_ops</li>
+        <li>├─ acquisition_hub <span class="pill new">now · 15 tables</span></li>
+        <li>├─ benchmark <span class="pill">later</span></li>
+        <li>├─ databank <span class="pill">later</span></li>
+        <li>├─ program_leaderboard <span class="pill">later</span></li>
+        <li>├─ payout_center <span class="pill">later</span></li>
+        <li>├─ creator_optimization <span class="pill">later</span></li>
+        <li>├─ performance_analytics <span class="pill">later</span></li>
+        <li>├─ matchmaking_hub <span class="pill">later</span></li>
+        <li>└─ revenue_tracker <span class="pill">later</span></li>
+      </ul></div>
+    <div class="box"><span class="role-tag">Exists · adtree</span><h4>Database <code>adtree</code></h4>
+      <ul class="mono" style="list-style:none;padding-left:0;line-height:1.9">
+        <li>adtree</li>
+        <li>├─ master_pool <span class="pill ok">creators, deals, agencies</span></li>
+        <li>├─ ttgo <span class="pill ok">posts, LIVE, levels</span></li>
+        <li>└─ creator_databank <span class="pill ok">imports, audit</span></li>
+      </ul>
+      <p style="margin-top:10px">TTLS Ops reads these through a read-only link (Postgres <code>postgres_fdw</code>), so the hub can join new tables with creator and TikTok data without copying them.</p></div>
+  </div>
+  <div class="callout warn"><b>Why a database, not a folder inside a schema</b>Postgres has two levels: database, then schema, then tables. So “TTLS Ops” is the database and “Acquisition Hub” is a schema inside it, which tools like DBeaver and Metabase show as a folder inside a folder. The read-only link to <code>adtree</code> is set up once. If you would rather avoid the link, the other option is one schema per module inside <code>adtree</code> (for example <code>ttls_ops_acquisition_hub</code>), which joins more simply but has no TTLS Ops folder level.</div>
+  <div class="legend"><span class="pill ok">Exists today, reused as is</span><span class="pill new">New table in ttls_ops.acquisition_hub</span></div>
+
+  <pre class="mermaid">
+erDiagram
+  TEAM_NAME ||--o{ TARGET : "is given"
+  TARGET ||--o{ TARGET_HISTORY : "changes"
+  LEAD }o--o| TEAM_NAME : "assigned to"
+  LEAD ||--o{ LEAD_CLAIM : "is claimed in"
+  LEAD ||--o{ OUTREACH_EVENT : "has"
+  TEAM_NAME ||--o{ LEAD_CLAIM : "holds"
+  TEAM_NAME ||--o{ OUTREACH_EVENT : "logs"
+  LEAD ||--o| ONBOARDING : "becomes"
+  TEAM_NAME ||--o{ ONBOARDING : "logs"
+  ONBOARDING }o--o| CREATOR_MANAGEMENT : "confirmed as"
+  CREATOR_MANAGEMENT ||--o{ ATTRIBUTION : "counted as"
+  ATTRIBUTION ||--o| ACTIVATION : "first 30 days"
+  ONBOARDING ||--o| DEAL : "may have"
+  PROGRAM ||--o{ DEAL : "funds"
+  DEAL ||--o{ DEAL_PAYMENT : "paid by"
+  CREATOR_MANAGEMENT }o--|| CATEGORY_MAP : "industry"
+  CREATOR_MANAGEMENT }o--|| AGENCY_MAP : "agency"
+  CREATOR_MANAGEMENT ||--o{ VIDEO_CONTENT : "posts (ttgo)"
+  CREATOR_MANAGEMENT ||--o{ LIVE_CONTENT : "LIVEs (ttgo)"
+  CREATOR_MANAGEMENT ||--o{ CREATOR_LEVEL_LOG : "levels (ttgo)"
+  TEAM_NAME ||--o{ IMPACT_CHECK : "saves"
+  </pre>
+
+  <h3>8.1 Reused as is</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>Table</th><th>What the hub uses it for</th></tr></thead>
+    <tbody>
+      <tr><td class="tbl-name">master_pool.creator_management</td><td>The creator once linked: username, TikTok UID, link status, linked date, <code>from_acquisition</code>, industry, agency, level, city, phone. The back-end side of every count.</td></tr>
+      <tr><td class="tbl-name">master_pool.creator_identity_log</td><td>Renamed accounts. Duplicate check step 2.</td></tr>
+      <tr><td class="tbl-name">master_pool.creator_deal</td><td>Agreed bound cash and salary per creator. The hub writes the approved amount here so CMs see it.</td></tr>
+      <tr><td class="tbl-name">master_pool.category_map · agency_map</td><td>Industry ids (Accommodation, Dining SV, Dining LS, Things To Do) and agency ids.</td></tr>
+      <tr><td class="tbl-name">ttgo.video_content · video_sales · live_content</td><td>Posts, LIVE sessions and GMV after the link date: activation and scope delivered.</td></tr>
+      <tr><td class="tbl-name">ttgo.creator_level_log</td><td>The back-end level used for counting (latest entry wins).</td></tr>
+      <tr><td class="tbl-name">creator_databank.import_log · audit_log</td><td>Which file loaded which creators, and who changed what.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>8.2 New tables</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>Table</th><th>One row per</th><th>Main columns</th></tr></thead>
+    <tbody>
+      <tr><td class="tbl-name">acquisition_hub.team_name</td><td>Person the hub assigns work to (FTE CA or intern), created by the CA Lead</td><td class="mono">id · full_name · type (fte_ca, intern, ca_lead) · emails text[] (a shared intern email may sit on several names) · pod · cities text[] · industries text[] · levels text[] (empty = all) · active · notes · created_by · updated_at</td></tr>
+      <tr><td class="tbl-name">acquisition_hub.target</td><td>Target line</td><td class="mono">id · metric · level · category_id · city · team_name_id (empty = whole team) · program_id · period_start · period_end · value · unit (count, percent, rupiah, per_day) · note · status (draft, approved, active, closed) · set_by · approved_by · approved_at</td></tr>
+      <tr><td class="tbl-name">acquisition_hub.target_history</td><td>Change to a target line</td><td class="mono">target_id · changed_at · changed_by · old_value · new_value · old_note · new_note · old_status · new_status</td></tr>
+      <tr><td class="tbl-name">acquisition_hub.lead</td><td>Creator found, not yet ours</td><td class="mono">id · username · tiktok_uid · display_name · category_id · city · followers · level_seen · source · fit_score · stage · dup_result · assigned_to → team_name · assigned_by · assigned_at · found_by · found_at</td></tr>
+      <tr><td class="tbl-name">acquisition_hub.lead_claim</td><td>Claim on a lead</td><td class="mono">id · lead_id · team_name_id · claimed_at · expires_at · extended · released_at · release_reason · released_by</td></tr>
+      <tr><td class="tbl-name">acquisition_hub.outreach_event</td><td>Message, call or reply</td><td class="mono">id · lead_id · team_name_id · channel · direction · template_code · outcome · happened_at · source (outreach_tool, manual)</td></tr>
+      <tr><td class="tbl-name">acquisition_hub.onboarding</td><td>Onboarding logged by a CA (replaces Summary Onboarding)</td><td class="mono">id · team_name_id · lead_id · join_date · username · display_name · level_at_join · gmv_at_join · category_id · city · province · postal_code · phone · agency_id · complete (phone and industry filled) · creator_id (once linked) · confirmed_at · status (pending, confirmed, not_confirmed)</td></tr>
+      <tr><td class="tbl-name">acquisition_hub.daily_count</td><td>Day × level × source</td><td class="mono">day · level · source (team_log, back_end) · count. Written nightly; feeds the gap view</td></tr>
+      <tr><td class="tbl-name">acquisition_hub.attribution</td><td>Link cycle of a creator</td><td class="mono">id · creator_id · linked_date · type (new, renewal, rebind, organic) · team_name_id · onboarding_id · decided_at · changed_by · change_reason</td></tr>
+      <tr><td class="tbl-name">acquisition_hub.activation</td><td>Attribution, first 30 days</td><td class="mono">attribution_id · first_post_date · first_live_date · posts_30d · valid_lives_30d · gmv_30d · status (waiting, active, missed)</td></tr>
+      <tr><td class="tbl-name">acquisition_hub.program</td><td>Incentive program per month (the “weapons”)</td><td class="mono">id · month · category_id · level · name · objective · slots · price · benefit · requirement · scope · total_budget · owner · budget_source · poster_url</td></tr>
+      <tr><td class="tbl-name">acquisition_hub.deal</td><td>Deal with one creator</td><td class="mono">id · onboarding_id · program_id · bound_cash · salary · benefit · scope_videos · scope_lives · scope_photoslides · scope_text · above_program_price · stage (proposed, approved, delivering, delivered, paid, cancelled) · approved_by · delivered_videos · delivered_lives</td></tr>
+      <tr><td class="tbl-name">acquisition_hub.deal_payment</td><td>Payment on a deal</td><td class="mono">id · deal_id · amount · stage (released, scheduled, paid, on_hold) · stage_by · stage_at · payout_ref</td></tr>
+      <tr><td class="tbl-name">acquisition_hub.agency_terms</td><td>Agency partner</td><td class="mono">agency_id · fee_pct · contract_start · contract_end · contact_name · contact_phone</td></tr>
+      <tr><td class="tbl-name">acquisition_hub.impact_check</td><td>Saved calculator check</td><td class="mono">id · team_name_id · creator_handle · category_id · video_gmv · new_video_share · live_gmv · bound_cash · monthly_fee · months · hurdle · ratio · verdict · created_at</td></tr>
+    </tbody>
+  </table></div>
+  <div class="callout"><b>Database rules that protect the team</b>
+    Every row a person writes (claim, contact, onboarding, deal) stores both the team name and the login email, so a shared intern login still shows who did it. One open claim per lead. One onboarding per creator per join date. One attribution per creator per link date. A deal cannot be approved when its program has no budget left. Phone and industry are required on onboarding. Unknown values stay empty, never “Not set”. Ids, not text, for industry and agency, the same as <code>creator_management</code>.</div>
+</section>
+
+<section id="flow">
+  <h2><span class="n">9</span>How data moves</h2>
+  <p class="sub">People write leads, claims, contacts, onboardings and deals. Everything after that is checked every night against TikTok data, so nobody types numbers twice.</p>
+  <pre class="mermaid">
+flowchart LR
+  A[Lead sources<br/>scrapes, referrals,<br/>mining box] --> L[(lead)]
+  L --> C[Claim]
+  C --> O[Outreach<br/>WhatsApp tool + manual]
+  O --> E[(outreach_event)]
+  E --> N[CA logs onboarding<br/>+ deal if any]
+  N --> OB[(onboarding)]
+  N --> DL[(deal)]
+  T[Total Creator Data<br/>daily upload by BI] --> M[(master_pool.<br/>creator_management)]
+  OB -. nightly match .-> M
+  M --> J1[Nightly: confirm,<br/>credit, daily counts]
+  V[(ttgo posts, LIVE,<br/>levels)] --> J2[Nightly: activation,<br/>scope delivered]
+  DL --> J2
+  J2 --> P[(deal_payment)]
+  P --> PC[Payout Center]
+  J1 --> H[Acquisition Hub pages]
+  J2 --> H
+  </pre>
+  <div class="scroll"><table>
+    <thead><tr><th>Job</th><th>When</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td>Outreach sync</td><td>Every 15 minutes</td><td>Copies sent messages and replies from the WhatsApp outreach tool into <code>outreach_event</code>.</td></tr>
+      <tr><td>Claim sweep</td><td>Hourly</td><td>Releases expired claims and claims without a first contact in 3 working days.</td></tr>
+      <tr><td>Confirm and count</td><td>Right after BI’s daily Total Creator Data upload</td><td>Matches onboarding records to Linked creators, sets Confirmed or Not confirmed, decides credit and type (empty when no CA was involved), writes <code>daily_count</code> for both sources.</td></tr>
+      <tr><td>Activation and delivery</td><td>Nightly, after the ttgo load</td><td>Counts posts and LIVE sessions since the link date, updates activation and each deal’s delivered scope, releases delivered deals to Ops.</td></tr>
+      <tr><td>Handover</td><td>Nightly</td><td>On day 31, marks the creator for a CM book.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="build">
+  <h2><span class="n">10</span>Build order</h2>
+  <p class="sub">Each step is usable on its own. Step 1 alone replaces most of the October tracker.</p>
+  <ol class="steps">
+    <li><b>Team, targets and onboarding log.</b> <code>team_name</code>, <code>target</code>, <code>target_history</code>, <code>onboarding</code>; the Setup page (names, shared intern login with “Who is working?”, target lines with notes); the onboarding form; Overview pace table and Daily Tracker grid. Replaces Internal Target, Team Performance, Location Summary and the four level tabs.</li>
+    <li><b>Confirmation from Total Creator Data.</b> Confirm and count right after BI’s daily upload, <code>daily_count</code>, and the three lists on the Daily Tracker. Replaces the Back End Report.</li>
+    <li><b>Programs and deals.</b> <code>program</code>, <code>deal</code>, <code>deal_payment</code>; Bound Cash &amp; Programs page; delivery counting. Replaces Weapons and the Spending Tracker.</li>
+    <li><b>Leads and outreach.</b> <code>lead</code>, <code>lead_claim</code>, <code>outreach_event</code>; duplicate check; Creator Mining list; WhatsApp sync.</li>
+    <li><b>Credit and activation.</b> <code>attribution</code>, <code>activation</code>; New Active Rate; Impact Calculator saving; Partnership.</li>
+  </ol>
+</section>
+
+<section id="ask">
+  <h2><span class="n">11</span>Decisions</h2>
+  <p class="sub">What the team agreed on 3 November 2026, and the two points still open.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Question</th><th>Decision</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>How is an onboard confirmed?</td><td>The same way as the Databank: from TikTok’s Total Creator Data, uploaded by BI every day</td><td><span class="status s-win">Agreed</span></td></tr>
+      <tr><td>Credit for creators linked but not logged (222 in October)</td><td>Left empty for now; shown on the Daily Tracker, counted for nobody</td><td><span class="status s-win">Agreed</span></td></tr>
+      <tr><td>November targets</td><td>Set later in Setup → Targets by the CA Lead, approved by the Head</td><td><span class="status s-win">Agreed</span></td></tr>
+      <tr><td>Intern login</td><td>One shared intern email for all interns (10 or more); each picks their own name after signing in and sees that name’s leads and targets</td><td><span class="status s-win">Agreed</span></td></tr>
+      <tr><td>Who creates and switches off team names</td><td>CA Lead and Admin</td><td><span class="status s-win">Agreed</span></td></tr>
+      <tr><td>Approval limits for deals</td><td>CA Lead within the program price, Head above it</td><td><span class="status s-win">Agreed</span></td></tr>
+      <tr><td>Deals not delivered</td><td>No feature: the deal stays open, no deadline or follow-up</td><td><span class="status s-win">Agreed</span></td></tr>
+      <tr><td>One phone on several accounts</td><td>Fine, not checked</td><td><span class="status s-win">Agreed</span></td></tr>
+      <tr><td>Claim length · first-contact deadline · open claims per CA</td><td>14 days · 3 working days · 60</td><td><span class="status s-win">Agreed</span></td></tr>
+      <tr><td>Where new tables live</td><td>Database TTLS Ops (<code>ttls_ops</code>), folder Acquisition Hub (<code>acquisition_hub</code>), one folder per module later</td><td><span class="status s-win">Agreed</span></td></tr>
+      <tr><td>How long to wait for Total Creator Data before an onboard is Not confirmed</td><td>Proposed: 7 days after the join date</td><td><span class="status s-go">Open</span></td></tr>
+      <tr><td>Read-only link from TTLS Ops to <code>adtree</code>, or module schemas inside <code>adtree</code></td><td>Proposed: the read-only link, so TTLS Ops stays its own folder (section 8.0)</td><td><span class="status s-go">Open</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<footer>Acquisition Hub Blueprint, version 4. Built from the TTLS App flowchart, the October 2026 CA tracker, the current Databank tables and the WhatsApp outreach setup. October figures are the tracker’s own totals. Next modules follow the same format.</footer>
+</main>
+</div>
