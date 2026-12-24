@@ -617,6 +617,8 @@
   addEventListener('message', e => { const d = e.data || {};
     if (d.ttlsNav) for (const [a, an, p, l, ds, smp] of d.ttlsNav) NAV[a + '|' + p] = [l, ds, smp, an];
     if (d.ttlsTeam && TEAM[d.ttlsTeam] && (d.ttlsTeam !== ui.team || d.ttlsNav)) { ui.team = d.ttlsTeam; if (ui.page === 'Home') render(); }
+    // a page picked in the menu while a record is open: the record closes, or it would stay on top of the new page
+    if (d.ttlsPage) { const rec = document.getElementById('drawer'); if (rec && rec.open) rec.close(); }
     const o = d.ttlsOpen; if (o && o.type != null && (ui.f.type || '') !== o.type) { ui.f.type = o.type; render(); }
     if (o && o.creator && CREATOR) { const h2 = '@' + String(o.creator).replace(/^@/, '').toLowerCase(), c = D.creators.find(x => x.handle.toLowerCase() === h2); if (c) goCreator(c.i); else toast('This creator has no numbers in these dates.'); } });
 })();

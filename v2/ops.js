@@ -913,7 +913,8 @@ function cards(root) {
 // the sample build copies instead of downloading (see csv()), so its buttons say so
 const copyWord = () => { for (const b of document.querySelectorAll('button[data-act$="csv"], button[data-act="runget"]')) if (b.textContent === 'Download CSV') b.textContent = 'Copy CSV'; };
 new MutationObserver(() => { cards(document.body); if (window.OPS_SAMPLE) copyWord(); }).observe(document.body, {childList: true, subtree: true});
-addEventListener('message', e => { const d = e.data || {}; if (d.ttlsPage && d.ttlsPage !== st.page) nav(d.ttlsPage);
+// the menu picked a page: go there, also from a creator's page of the same menu page (its list is what the menu names)
+addEventListener('message', e => { const d = e.data || {}; if (d.ttlsPage && (d.ttlsPage !== st.page || st.bh)) nav(d.ttlsPage);
   if (d.ttlsOpen && d.ttlsOpen.bank) bankOpen(String(d.ttlsOpen.bank)).catch(x => toast(window.OPS_SAMPLE ? 'This record is not in the sample.' : x.message)); });
 // the search shortcut belongs to the frame around the page
 addEventListener('keydown', e => { if (parent !== window && (e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); parent.postMessage({ttlsFind: 1}, '*'); } });
