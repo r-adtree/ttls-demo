@@ -1,67 +1,448 @@
-/* AdtreeGO One, one look for every page, one theme (light).
-   Loaded last in each page, so these values win over the kit inside the analysis pages, and they are the
-   only tokens the pages in ops.html have. Direction: a quiet CRM. White surfaces on a light grey canvas,
-   near-black text, hairline borders, one blue for links and focus. Green, amber and red only say
-   good, watch, bad. Nothing floats except dialogs and the metric pop-up. */
+/* AdtreeGO One: one look for every page, one theme (light).
+   Loaded last in each analysis page, so these values win over the kit inside it, and they are the only tokens ops.html has.
+
+   REASONS (one line per decision)
+   Read: an ops app a non-technical team opens all day, on a phone as often as on a laptop. It should feel like a product, not a report.
+   Dials: ENERGY 3 / RHYTHM 2 / MOTION 1 (hover, press, expand and the drawer only; nothing moves on its own).
+   Surfaces: a cool grey canvas and white cards. Every number block is its own card, so the eye gets one thing at a time.
+   Accent: indigo, taken from the two dashboard references the team picked. It means "you are here" or "this acts", and it is the
+     first chart series. It is not green, amber or red, so it never reads as a verdict.
+   Status: green, amber and red only judge a number, always next to a word or an arrow. Gold stays "the target / the best" (L4, rank 1).
+   Series: indigo, orange, aqua, yellow, magenta in this fixed order. Checked with the dataviz validator for colour-blind
+     separation (worst adjacent pair 11.8, floor 8); four of them are under 3:1 on white, so every chart keeps its legend and pop-up.
+   Levels: one indigo ramp from light to dark (L1 to L3), grey for L0, gold for L4. Checked as an ordinal ramp.
+   Radius: cards 16, controls 10, chips and deltas are pills: the radius tells container, control and label apart.
+   Shadow: a hairline and one soft level for cards; a deep one only for what floats (dialog, drawer, menus, pop-up).
+   Type: the device's own font (SF on Apple, Roboto on Android, Segoe on Windows): reads like an installed app, loads nothing.
+     Numbers that line up are tabular. Labels are sentences: no capitals by style. */
 :root,:root[data-theme]{
   color-scheme:light;
-  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,"Segoe UI",Roboto,sans-serif;
-  --r-lg:10px;--r-md:8px;--r-sm:6px;
-  --app:var(--muted);--app2:var(--text);
-  --bg:#f6f6f7;--side:#fbfbfc;--panel:#ffffff;--panel2:#f4f4f6;--hover:#f0f0f3;--sunk:#e8e8ec;
-  --line:rgba(17,18,20,.09);--line2:rgba(17,18,20,.16);
-  --text:#111214;--ink2:#2c2e33;--muted:#5f636b;--faint:#696d75;
-  --blue:#0a5bd2;--blue-ink:#0a5ad4;
-  --good:#17732f;--warn:#a35400;--bad:#c62f27;
-  --shadow:0 0 0 0 transparent;
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --r-lg:16px;--r-md:10px;--r-sm:8px;--pad:20px;
+  --bg:#f4f5f9;--side:#ffffff;--panel:#ffffff;--panel2:#f7f8fb;--hover:#f1f2f8;--sunk:#e9ebf3;
+  --line:#e7e9f0;--line2:#d6d9e4;--edge:rgba(21,24,38,.42);
+  --text:#151826;--ink2:#2f3447;--muted:#5f667a;--faint:#666d82;
+  --blue:#4f46e5;--blue-hi:#6366f1;--blue-ink:#4338ca;--blue-line:#4f46e5;--blue-soft:#c7cbfb;--blue-tint:#eef0ff;
+  --yellow:#f5b301;--yellow-hi:#ffd35c;--yellow-ink:#8a5a00;--yellow-line:#b07d00;--on-yellow:#3a2a00;
+  --good:#0b7a43;--warn:#b45309;--bad:#c8281e;--good-tint:#e7f6ee;--warn-tint:#fdf1e3;--bad-tint:#fdecea;
+  --base:var(--blue);--growth:var(--good);--ops:var(--warn);--rev:var(--bad);
+  --lv0:#a9b0bf;--lv1:#9aa5f8;--lv2:#6c72ee;--lv3:#3f38c9;--lv4:#f2a600;
+  --s1:#4f46e5;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--fmt-video:var(--s1);--fmt-live:var(--s2);
+  --shadow:0 1px 2px rgba(21,24,38,.04),0 1px 3px rgba(21,24,38,.03);
+  --float:0 18px 44px -14px rgba(21,24,38,.26),0 2px 8px rgba(21,24,38,.06);
+  --lift:0 1px 2px rgba(21,24,38,.1);--hi:inset 0 0 0 0 transparent;
+  --seg-track:#eceef4;--seg-thumb:#ffffff;--seg-on:var(--blue-ink);--thumb:0 1px 2px rgba(21,24,38,.14);
+  --tile:var(--blue-tint);--tile-ink:var(--blue-ink);--tile-edge:transparent;
+  --app:var(--blue);--app2:var(--blue);
+  --scrim:rgba(21,24,38,.38);--tip-bg:#151826;--tip-fg:#ffffff;
+  --glass:var(--bg);--rail-bg:var(--panel);--rail-solid:var(--panel);
 }
 
-/* ---- the analysis pages: same components, calmer ---- */
-body{background:var(--bg)}
-.ph h1{padding-left:0}
-.ph h1::before,.grid:has(> .kpi) > .kpi:first-child::before{content:none}
-.card{border-radius:var(--r-lg);box-shadow:none}
-.kpi .v{white-space:normal} /* a value can be words: let it wrap instead of running into the next tile */
-.top{background:var(--panel);-webkit-backdrop-filter:none;backdrop-filter:none}
-.btn{box-shadow:inset 0 0 0 1px var(--line2)}
-.btn.primary{color:var(--panel);background:var(--text);box-shadow:none}
-.btn.primary:hover{opacity:.88}
-.tabs button.on::after{background:var(--text)}
-tbody tr:hover > td{background:var(--hover)}
-tbody tr.open:hover > td:first-child{box-shadow:inset 3px 0 0 var(--text)}
-.fsel{border-radius:var(--r-md)}
-.fsel.set{background:var(--panel2);box-shadow:inset 0 0 0 1px var(--line2)}
-.chip,.as-chip,.demo,.delta{border-radius:var(--r-sm)}
-dialog.drawer,dialog.drawer[open]{background:var(--bg)}
-dialog.drawer .rec-b > *,dialog.drawer .rec-b > .kblock > *{border-radius:var(--r-lg);box-shadow:none}
+/* ================= the analysis pages ================= */
+body{background:var(--bg);font-size:14px}
+body *{text-transform:none!important} /* labels read as sentences */
 .theme-sw{display:none!important} /* one theme: no switch */
-/* labels read as sentences: no capitals by style, no letter tracking */
-body *{text-transform:none!important;letter-spacing:normal!important}
+.skip:not(:focus){box-shadow:none} /* it waits above the screen: its shadow must not hang into the page */
+
+/* ---- page head: title on the left, search and money on the right; the frame above already says where you are ---- */
+.top{position:static;height:auto;min-height:0;padding:16px 24px 0;gap:10px;background:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none}
+.top .as-chip{display:none!important} /* the menu's foot shows the data date */
+.sxsearch{max-width:520px}
+.sxbox{height:40px;border-radius:12px;box-shadow:inset 0 0 0 1px var(--line),var(--shadow)}
+.sxbox input{height:38px;font-size:14px}
+.sxbox select{height:40px;box-shadow:inset 1px 0 0 var(--line);border-radius:0 12px 12px 0}
+.sxbox:focus-within{box-shadow:inset 0 0 0 2px var(--blue)}
+.sx-res{border-radius:14px;border:1px solid var(--line)}
+.top-r .seg{padding:3px;border-radius:12px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line),var(--shadow)}
+.top-r .seg button{height:34px;padding:0 13px;border-radius:9px;font-weight:600;color:var(--muted)}
+.top-r .seg button.on{background:var(--blue-tint);color:var(--blue-ink);box-shadow:none}
+.phead{padding:0 24px}
+.ph{padding:18px 0 14px}
+.ph h1{padding-left:0;font-size:24px;font-weight:700;letter-spacing:-.022em;line-height:1.2}
+.ph h1::before,.grid:has(> .kpi) > .kpi:first-child::before{content:none}
+.sub{margin-top:4px;font-size:14px;color:var(--muted)}
+.page{max-width:1400px}
+@media (min-width:1001px){
+  .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:start}
+  .wrap > .top{grid-column:2;grid-row:1;align-self:center;padding:18px 28px 0 0}
+  .wrap > .phead{grid-column:1;grid-row:1;padding:0 20px 0 28px}
+  .wrap > .filters,.wrap > main{grid-column:1/-1}
+  .top-search{flex:none;width:clamp(250px,27vw,360px)}
+  .ph{padding:22px 0 14px}
+  .filters{padding-inline:28px!important}
+  main{padding-inline:28px!important}
+}
+
+/* ---- filters: one white bar; each filter is a quiet button, a set one turns indigo ---- */
+.filters{padding:0 24px 16px;background:none;border:0}
+.fsel{height:34px;padding-left:11px;border-radius:9px;background:none;box-shadow:none}
+.fsel:hover{background:var(--hover)}
+.fsel-l{font-size:12.5px;color:var(--muted)}
+.fsel select{font-size:13px;font-weight:650}
+.fsel.set{background:var(--blue-tint);box-shadow:none}
+.fsel.set select,.fsel.set .fsel-l{color:var(--blue-ink)}
+.fsum{font-size:13px}
+@container fbar (min-width:881px){
+  .fpanel{flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 2px;padding:6px 8px;border:1px solid var(--line);border-radius:14px;background:var(--panel);box-shadow:var(--shadow)}
+  .frow{display:contents}
+  .fsep{margin:0 6px}
+  .fsum{padding:0 8px 0 12px}
+}
+@container fbar (max-width:880px){
+  .fbar-m{gap:12px}
+  .fbar-m .btn{height:38px;padding:0 14px 0 12px;border-radius:11px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line),var(--shadow)}
+  .filters.open .fbar-m .btn{background:var(--blue-tint);color:var(--blue-ink);box-shadow:none}
+  .filters.open .fpanel{margin-top:10px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--panel);box-shadow:var(--shadow)}
+  .fpanel .fsel{height:42px;box-shadow:inset 0 0 0 1px var(--line2)}
+}
+
+/* ---- cards ---- */
+.card{border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow)}
+.card-h h3,.sx-head h3{font-size:15.5px;font-weight:650;letter-spacing:-.012em}
+.card-h p{font-size:13px}
+.page > .section-t{font-size:17px}
+dialog.drawer,dialog.drawer[open]{background:var(--bg)}
+dialog.drawer .rec-b > *,dialog.drawer .rec-b > .kblock > *{border-radius:var(--r-lg);border-color:var(--line);box-shadow:var(--shadow)}
+dialog{border-radius:18px}
+.verdict{border-radius:var(--r-lg)}
+
+/* ---- headline numbers: one card each ---- */
+.grid:has(> .kpi){gap:12px;border:0;border-radius:0;background:none;box-shadow:none;overflow:visible}
+.grid:has(> .kpi) > .kpi{padding:16px 18px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--panel);box-shadow:var(--shadow)}
+/* the cards no longer sit inside one clipping strip: a label or a figure wraps inside its card, and the card clips what still will not fit */
+.grid:has(> .kpi) > .kpi,.sx-kpi{overflow:hidden}
+.kpi .l,.sx-kpi .l{white-space:normal;overflow:visible;text-overflow:clip}
+.kpi .v,.sx-kpi .v{white-space:normal;overflow-wrap:anywhere}
+.kpi .l{font-size:13px;font-weight:550;color:var(--muted)}
+.kpi .v{font-size:26px;font-weight:700;letter-spacing:-.025em}
+.kpi .s{font-size:12.5px}
+.kpi.pick:hover{background:var(--panel);border-color:var(--line2)}
+.kpi.pick.on{border-color:transparent;background:var(--panel);box-shadow:0 0 0 2px var(--blue)}
+.rec-b .grid.grid:has(> .kpi){gap:10px;border-radius:0;box-shadow:none}
+.rec-b .grid:has(> .kpi) > .kpi{border-radius:12px;box-shadow:none;background:var(--panel2);border-color:transparent}
+.rec-b .kpi .v{font-size:20px}
+.sx-strip{border:0;border-radius:0;background:none;box-shadow:none;overflow:visible}
+.sx-kpis{gap:12px}
+.sx-kpi{padding:16px 18px;gap:6px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--panel);box-shadow:var(--shadow)!important}
+.sx-kpi:hover{background:var(--panel);border-color:var(--line2)}
+.sx-kpi .l{font-size:13px;font-weight:550}
+.sx-kpi .v{font-size:26px}
+.sx-kpi.on{border-color:transparent;box-shadow:0 0 0 2px var(--blue)!important}
+.sx-kpi.on::after{content:none}
+.sx-kpi .d,.dc{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:650}
+.sx-kpi .d.up,.dc.up{color:var(--good);background:var(--good-tint)}
+.sx-kpi .d.down,.dc.down{color:var(--bad);background:var(--bad-tint)}
+.sx-kpi .d.flat,.dc.flat{color:var(--muted);background:var(--panel2)}
+.delta.up{background:var(--good-tint)}.delta.down{background:var(--bad-tint)}
+.pc .dc,.px-say .dc,.sx-ctx .dc,p .dc,td .dc,.af-v .dc{display:inline;height:auto;padding:0;border-radius:0;background:none} /* inside a sentence or a cell a delta is plain coloured text */
+.sx-ctx{margin-top:12px;padding:11px 18px;border:1px solid var(--line);border-radius:14px;background:var(--panel);box-shadow:var(--shadow);font-size:13px}
+
+/* ---- the month's pace: one small tile per fact ---- */
+.pc{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 18px 12px;border-radius:0;overflow:visible;background:none;box-shadow:none}
+.pc > div{gap:2px;padding:10px 12px;border-radius:12px;background:var(--panel2)}
+.pc .l,.pc .s{font-size:12px}
+.pc .s{white-space:normal;overflow:visible}
+.pc .v{font-size:17px}
+/* full rows only: six facts sit 6 or 3+3 or 2+2+2, never 5+1 */
+@container (min-width:560px){.pc:has(> div:nth-child(4):last-child){grid-template-columns:repeat(4,minmax(0,1fr))}}
+@container (min-width:860px){.pc:has(> div:nth-child(5):last-child){grid-template-columns:repeat(5,minmax(0,1fr))}.pc:has(> div:nth-child(6):last-child){grid-template-columns:repeat(6,minmax(0,1fr))}}
+@container (max-width:440px){.pc{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.track{height:8px}
+.af-trk,.af-bar{border-radius:8px}
+
+/* ---- controls ---- */
+.btn{height:36px;border-radius:10px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line2);font-weight:600}
+.btn:hover{background:var(--hover)}
+.btn.sm{height:32px;border-radius:9px}
+.btn.primary{color:#fff;background:var(--blue);box-shadow:none}
+.btn.primary:hover{background:var(--blue-ink)}
+td .btn.primary{color:var(--blue-ink);background:var(--panel);box-shadow:inset 0 0 0 1px var(--line2)}
+.tabs{gap:4px}
+.tabs button{font-weight:550}
+.tabs button.on{color:var(--blue-ink);font-weight:650}
+.tabs button.on::after{height:3px;border-radius:3px 3px 0 0;background:var(--blue)}
+.seg{padding:3px;border-radius:11px}
+.seg button{border-radius:8px}
+.sx-pills{border-radius:10px;box-shadow:inset 0 0 0 1px var(--line)}
+.sx-pills button{box-shadow:1px 0 0 var(--line)}
+.sx-sel{border-radius:10px;box-shadow:inset 0 0 0 1px var(--line2)}
+.fchip{border-radius:999px}
+.rx-db.on{background:var(--blue);color:#fff} /* a chosen range wears the accent, like every other chosen thing */
+
+/* ---- tables ---- */
+th{height:42px;background:var(--panel2);font-size:12.5px;color:var(--muted);border-bottom:1px solid var(--line)}
+td{border-top-color:var(--line)}
+tbody tr:hover > td{background:var(--hover)}
+tbody tr.open:hover > td:first-child{box-shadow:inset 3px 0 0 var(--blue)}
+
 /* phone: a card header with a title, a switch and a button does not fit on one line */
-@media (max-width:640px){.sx-head,.sx-pair > .sx-card > .sx-head{flex-wrap:wrap}
+@media (max-width:640px){.sx-head,.grid.g2 > .sx-card > .sx-head,.sx-pair > .sx-card > .sx-head{flex-wrap:wrap}
   /* the count's unit goes under the number instead of breaking in the middle */
   .cc-v small{display:block;margin-top:3px}}
-/* phone: the top bar stays one row. The data date is in the menu and every page prints its date range, so the chip goes */
-@media (max-width:820px){.top .as-chip{display:none}}
 
 /* ---- metric pop-up (tips.js): what a number means, how it is counted, where it comes from ---- */
 th,.kpi,.sum > span,[data-m]{cursor:help}
 th button{cursor:pointer}
-.mtip{position:fixed;z-index:2000;width:max-content;max-width:min(320px,calc(100vw - 16px));padding:10px 12px;border-radius:10px;background:#111214;color:#fff;
-  font:12.5px/1.45 var(--font);box-shadow:0 10px 28px rgba(0,0,0,.28);pointer-events:none;text-align:left;white-space:normal}
+.mtip{position:fixed;z-index:2000;width:max-content;max-width:min(320px,calc(100vw - 16px));padding:11px 13px;border-radius:12px;background:var(--tip-bg);color:#fff;
+  font:12.5px/1.45 var(--font);box-shadow:var(--float);pointer-events:none;text-align:left;white-space:normal}
 .mtip[hidden]{display:none}
 .mtip b{display:block;font-size:13px;font-weight:650}
-.mtip p{margin:4px 0 0;color:#e6e7ea}
-.mtip p.n{color:#c3c6cc}
+.mtip p{margin:4px 0 0;color:#e4e6ee}
+.mtip p.n{color:#c0c4d2}
 .mtip dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:8px 0 0;padding-top:8px;border-top:1px solid rgba(255,255,255,.16)}
-.mtip dt{color:#a9adb5}
+.mtip dt{color:#a6abbd}
 .mtip dd{margin:0;overflow-wrap:anywhere}
 
 /* ---- sample build: an export shown as text when the browser refuses to copy it (build/sample/copy.js) ---- */
 dialog.copy-out{width:min(560px,calc(100vw - 24px));box-sizing:border-box;padding:16px;border:0;border-radius:var(--r-lg);background:var(--panel);color:var(--text);
-  font:14px/1.45 var(--font);box-shadow:0 10px 28px rgba(0,0,0,.28)}
-dialog.copy-out::backdrop{background:rgba(17,18,20,.35)}
+  font:14px/1.45 var(--font);box-shadow:var(--float)}
+dialog.copy-out::backdrop{background:var(--scrim)}
 dialog.copy-out p{margin:0 0 10px}
 dialog.copy-out textarea{display:block;width:100%;height:min(46vh,320px);box-sizing:border-box;padding:8px;border:1px solid var(--line2);border-radius:var(--r-sm);
   background:var(--panel);color:var(--text);font:12px/1.4 ui-monospace,Menlo,monospace;white-space:pre;resize:none}
 dialog.copy-out .btn{display:block;margin:12px 0 0 auto}
+
+/* ================= plus.js: team home, whole funnel, forecast cards, bio ================= */
+/* a sign on each number card (plus.js adds it), top right. The label beside it may take two lines, and its row has one height,
+   so the numbers of a row of cards stay on one line */
+.k-ic{position:absolute;top:17px;right:14px;display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:var(--blue-tint);color:var(--blue);pointer-events:none}
+.k-ic svg{width:16px;height:16px}
+.kpi:has(> .k-ic) > .l,.sx-kpi:has(> .k-ic) > .l{display:flex;align-items:center;width:100%;max-width:100%;min-height:32px;padding-right:36px;line-height:1.2;white-space:normal;overflow:visible}
+.sx-kpi.on > .k-ic,.kpi.pick.on > .k-ic{background:var(--blue);color:#fff}
+@container page (min-width:1001px){.grid:has(> .kpi:nth-child(6):last-child) > .kpi{padding-inline:14px}}
+
+/* Team home, Everyone: the month's pace beside what needs a look */
+.px-lead{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}
+@container page (max-width:960px){.px-lead{grid-template-columns:minmax(0,1fr)}}
+.px-teams{display:flex;gap:8px;margin:0 0 16px;padding:2px;overflow-x:auto;scrollbar-width:none}
+.px-teams::-webkit-scrollbar{display:none}
+.px-teams button{flex:none;height:36px;padding:0 14px;border:0;border-radius:999px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);font:inherit;font-weight:600;color:var(--ink2);cursor:pointer;white-space:nowrap}
+.px-teams button:hover{background:var(--hover)}
+.px-teams button[aria-pressed=true]{background:var(--blue);color:#fff;box-shadow:none}
+/* one grid for the whole list, so every figure has the same width and every line of text starts at the same place */
+.px-list{display:grid;grid-template-columns:max-content minmax(0,1fr) 14px;gap:2px 14px}
+.px-list > p{grid-column:1/-1}
+.px-row{display:grid;grid-template-columns:subgrid;grid-column:1/-1;align-items:center;width:100%;min-height:58px;padding:8px 10px 8px 8px;border:0;border-radius:12px;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
+button.px-row:hover{background:var(--hover)}
+.px-row.plain{cursor:default}
+.px-row > b{justify-self:stretch;min-width:56px;padding:7px 11px;border-radius:10px;background:var(--panel2);font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;text-align:center;white-space:nowrap}
+.px-row > b.bad{color:var(--bad);background:var(--bad-tint)}.px-row > b.warn{color:var(--warn);background:var(--warn-tint)}.px-row > b.good{color:var(--good);background:var(--good-tint)}
+.px-row span{min-width:0;font-weight:600}
+.px-row span small{display:block;margin-top:1px;font-weight:400;font-size:12.5px;color:var(--muted)}
+.px-row > i{width:7px;height:7px;border:solid var(--faint);border-width:0 1.8px 1.8px 0;transform:rotate(-45deg)}
+.px-go{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.px-go button{position:relative;display:flex;flex-direction:column;justify-content:center;gap:2px;min-height:64px;padding:10px 14px;border:0;border-radius:12px;background:var(--panel2);font:inherit;color:inherit;text-align:left;cursor:pointer}
+.px-go button:hover{background:var(--blue-tint)}
+.px-go button:hover b{color:var(--blue-ink)}
+.px-go button b{font-weight:650}
+.px-go button small{font-size:12.5px;color:var(--muted)}
+.px-go button em{position:absolute;top:8px;right:10px;padding:1px 7px;border-radius:999px;background:var(--warn-tint);font-style:normal;font-size:11.5px;font-weight:600;color:var(--warn)}
+.px-say{margin:0;padding:0 18px 14px;font-size:14px;line-height:1.55;color:var(--ink2)}
+.card:not(.sx-card) .px-say{padding:10px 0 0}
+.px-say .dc{margin:0 2px}
+.px-ch{display:flex;flex-direction:column;position:relative}
+.px-st,.px-sth{display:grid;grid-template-columns:minmax(150px,1.25fr) minmax(120px,1fr) minmax(170px,1.3fr) minmax(150px,1.2fr) minmax(84px,.6fr);gap:12px;align-items:center;padding:12px 18px;border-top:1px solid var(--line)}
+.px-sth{padding-block:9px;background:var(--panel2);font-size:12.5px;font-weight:600;color:var(--muted)}
+.px-st b{font-variant-numeric:tabular-nums}
+.px-st small{color:var(--muted);font-size:12.5px}
+.px-st-n small,.px-st-r small{display:block;flex-basis:100%}
+.px-st-v,.px-st-r,.px-st-t{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px}
+.px-st-v > b{font-size:16px}
+.px-st-e{display:flex;align-items:center;gap:8px}
+.px-eb{flex:1;display:flex;height:8px;border-radius:4px;background:var(--sunk);overflow:hidden}
+.px-eb.down{justify-content:flex-end}
+.px-eb i{display:block;height:100%;border-radius:4px;background:var(--good)}
+.px-eb.down i{background:var(--bad)}
+.px-st b.up,td.px-hi{color:var(--good)}
+.px-st b.down,td.px-lo{color:var(--bad)}
+td.px-hi,td.px-lo{font-weight:650}
+.px-st-e > b{min-width:74px;text-align:right;white-space:nowrap}
+.px-acc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.px-acc .kpi{padding:12px 14px;border-radius:12px;background:var(--panel2)}
+.px-wi{display:grid;gap:12px;margin-top:6px}
+.px-wi label span{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.px-wi input[type=range]{width:100%;height:28px;margin:0;padding:0;border:0;background:none;box-shadow:none;-webkit-appearance:auto;appearance:auto;accent-color:var(--blue)}
+.px-sub{margin:14px 0 2px;font-size:12.5px;font-weight:650;color:var(--ink2,var(--muted))}
+.px-wi-o{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--blue-tint)}
+.px-wi-o span{flex-basis:100%;font-size:12.5px;color:var(--muted)}
+.px-wi-o b{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--blue-ink)}
+.px-wi-o small{font-size:12.5px;color:var(--muted)}
+.px-bio{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:14px 28px;align-items:start}
+.px-bio p{margin:0;font-size:14px;line-height:1.6;color:var(--ink2)}
+.px-bio-a{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+dialog.drawer .px-bio{grid-template-columns:1fr}
+@media (max-width:820px){
+  .px-sth{display:none}
+  .px-st{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px;padding:12px 14px}
+  .px-st-n,.px-st-e{grid-column:1/-1}
+  .px-st-t{grid-column:1/-1;justify-content:flex-end}
+  .px-st-t.px-none{display:none}
+  .px-bio,.px-go{grid-template-columns:1fr}
+  .px-acc{grid-template-columns:1fr}
+  .px-teams button{height:44px;padding:0 16px}
+  .px-wi input[type=range]{height:44px}
+}
+
+/* ================= phone: sizes a finger and an eye can use ================= */
+@media (max-width:820px){
+  body{font-size:15px}
+  /* the app bar above already shows the page's name: the page keeps only its one line of what it answers */
+  .ph h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .sub{display:none} /* the menu shows this line under the page's name */
+  .ph{padding:0;gap:0}
+  .ph-acts{width:auto;margin:12px 0 0}
+  .ph-acts .btn{flex:0 0 auto}
+  .filters{padding-top:12px}
+  .sx-head h3{flex-shrink:0;max-width:100%;white-space:normal} /* the title keeps its line; what does not fit beside it goes under it */
+  .pc{margin-inline:14px}
+  .top{padding:12px 14px 0}
+  .phead,.filters{padding-inline:14px}
+  .filters{padding-bottom:12px}
+  .sxbox{height:44px}
+  .sxbox input{height:42px;font-size:16px}
+  .top-r .seg button{height:38px}
+  .grid:has(> .kpi),.sx-kpis{gap:10px}
+  .grid:has(> .kpi) > .kpi,.sx-kpi{padding:14px}
+  .kpi .v,.sx-kpi .v{font-size:23px}
+  .k-ic{top:14px;right:12px;width:28px;height:28px}
+  .k-ic svg{width:15px;height:15px}
+  .kpi:has(> .k-ic) > .l,.sx-kpi:has(> .k-ic) > .l{min-height:30px;padding-right:34px}
+  /* an iPhone zooms the whole page when a field with text under 16px gets focus */
+  input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:16px!important}
+  /* small controls: a taller hit area. Text links grow by padding that a negative margin takes back, so lines keep their height */
+  .pg-b,.la-c{min-width:40px;min-height:40px}
+  select.sx-sel,select.mm-s,select.xf-s,select.st-sel,.seg button,.tabs button,.btn,.btn.sm,.fsel{min-height:40px}
+  .link,.xp-r,.sx-sw{padding-block:11px;margin-block:-11px}
+  summary{padding-block:11px!important;margin-block:-11px!important}
+  .sx-pills button,.fchip,.xb-r,.xt-l,.intern-chip,.pfb-r,.link.back,label.hold{min-height:40px}
+  .xp-r,.btn.sm,.mm-i{min-width:40px}
+  .mm-i{min-height:40px;display:inline-flex;align-items:center;justify-content:center}
+  input[type=checkbox],input[type=radio]{min-width:22px;min-height:22px}
+  input.mm-ck{width:24px!important;height:24px!important}
+  /* a bare label around a tick box is one line of text: give the whole label a finger-sized row */
+  label:not([class]):has(> input[type=checkbox]),label:not([class]):has(> input[type=radio]){display:inline-flex;align-items:center;gap:6px;min-height:40px}
+  small{font-size:12px!important}
+  .chip,.dv-rl,.wf-v,.hm-h,.tag,.delta,.dc,.kpi .l,.kpi .s,.tot,.hm-k,.xf-l,.pp-nt{font-size:12px}
+  /* narrow phones (320 to 360px): heads wrap, wide rows scroll inside their card, nothing pushes the page sideways */
+  .sx-head,.card-h,.dv-t{flex-wrap:wrap}
+  .sx-head > *,.dv-t > *{min-width:0}
+  .dv-t .m,.dv-g .m{flex-wrap:wrap;white-space:normal;max-width:100%}.dv-t .e{white-space:normal}
+  .ms{overflow-x:auto;grid-template-columns:minmax(96px,1.5fr) max-content max-content minmax(70px,1fr) max-content}
+  .ms-r{margin:0!important}
+  .ms-l{white-space:normal!important}
+  .card-h .seg{max-width:100%;overflow-x:auto}
+  .pp-grid{grid-template-columns:minmax(0,1fr)!important}
+  .section-t{white-space:normal!important}
+  .tag{white-space:normal!important;height:auto!important;min-height:21px;padding-block:2px}
+  /* a row of tools wraps instead of pushing the page sideways */
+  .tools{flex-wrap:wrap}
+  .tools select,.xf-s{max-width:100%!important}
+  .ms-r{flex-wrap:wrap;min-width:0}
+  .pp-c,.tag{min-width:0;overflow-wrap:anywhere}
+}
+
+/* tablets: the records pages keep their desktop layout, with controls a finger can hit */
+@media (min-width:701px) and (max-width:900px){
+  #main select,#main input:not([type=checkbox]):not([type=radio]),#main .btn{height:40px}
+  #main tr.row{height:40px}
+  #main .link{padding-block:11px;margin-block:-11px}
+}
+
+/* ---------- lists: creators, merchants and brands (plus.js, part 6) ---------- */
+/* the format switch is the page's one mode control, so it alone wears the accent as a solid thumb */
+.lx-top{gap:10px 14px;margin-bottom:16px}
+.lx-fmt .seg{padding:4px;border-radius:13px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line2),var(--shadow)}
+.lx-fmt .seg button{height:36px;padding:0 16px;border-radius:9px;font-size:13.5px;font-weight:600;color:var(--muted)}
+.lx-fmt .seg button.on{background:var(--blue);color:#fff;box-shadow:none}
+.lx-fmt .seg button .ic{flex:none}
+.lx-top > .seg{max-width:100%;overflow-x:auto;scrollbar-width:none}
+.lx-top > .seg::-webkit-scrollbar{display:none}
+.lx-say{font-size:12.5px;color:var(--muted)}
+/* quick filters: one chip per question, with how many rows it holds */
+.lx-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.lx-chips button{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 5px 0 12px;border-radius:999px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line2);font-size:13px;font-weight:550;color:var(--text);white-space:nowrap;transition:background .15s,color .15s}
+.lx-chips button b{display:inline-grid;place-items:center;min-width:24px;height:22px;padding:0 7px;border-radius:999px;background:var(--panel2);font-size:12px;font-weight:650;color:var(--muted);font-variant-numeric:tabular-nums}
+.lx-chips button:hover{background:var(--hover)}
+.lx-chips button.on{background:var(--blue-tint);color:var(--blue-ink);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--blue-ink) 38%,transparent)}
+.lx-chips button.on b{background:var(--blue);color:#fff}
+/* rows */
+.lx td{height:56px}
+.lx :is(td,th){padding-inline:10px}
+.lx :is(td,th):first-child{padding-left:var(--pad)}
+.lx :is(td,th):last-child{padding-right:var(--pad)}
+.lx .who{gap:11px}
+.lx .ava{width:34px;height:34px;font-size:12px}
+.lx-nm{display:flex;align-items:center;gap:7px;min-width:0}
+.lx-nm .lx-n{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lx-nm .chip{flex:none;height:20px;padding:0 7px;font-size:12px}
+.lx .who{max-width:220px}
+.lx .who > div{font-weight:600}
+.lx .who small{font-weight:400;white-space:nowrap}
+.lx-g{display:inline-grid;gap:5px;justify-items:end;min-width:80px}
+.lx-g b{font-weight:650}
+/* the track is the biggest row; the filled part (--w) is this row, split by format when it has both */
+.lx-g i{display:flex;gap:1px;box-sizing:border-box;width:100%;height:4px;border-radius:99px;background:var(--sunk);overflow:hidden;padding-right:calc(100% - var(--w,100%))}
+.lx-g u{display:block;height:100%;min-width:2px;border-radius:99px}
+.lx-leg{align-items:center;gap:12px;margin-top:12px}
+.lx-legs{display:flex;flex-wrap:wrap;gap:4px 28px;align-items:center}
+.lx-legs .legend{margin-top:12px!important}
+.lx-sub{display:block;font-size:11.5px;font-weight:500;color:var(--muted);line-height:1.2}
+.lx-sp svg{display:block;width:104px;height:26px}
+.lx .mrow{justify-content:flex-end;font-weight:600}
+.lx .mix{min-width:110px}
+.lx .legend{margin-top:12px}
+/* nice-to-have columns show on a wide card only; the export always has them */
+/* columns fold away as the card gets narrower, least needed first, so the table fits a laptop without a sideways scroll.
+   Measured on the real lists: all columns need a 1,310px card, the 1440 screen gives 1,114, a 1366 laptop 1,040, a 1280 one 954.
+   The export always has every column, and so does the pop-up of a row. */
+@container (min-width:1061px){.lx .who.lx-w{max-width:320px}}
+@container (max-width:1270px){.lx .lx-o{display:none}}
+@container (max-width:1060px){.lx .mrow .meter{display:none}.lx :is(td,th){padding-inline:7px}}
+@container (max-width:970px){.lx .lx-q{display:none}}
+@container (max-width:940px){.lx .lx-m{display:none}}
+@container (max-width:520px){
+  /* phone: a row is a small card: who on top, then facts two across, each under its own name */
+  .lx table.stack tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:14px var(--pad)}
+  .lx table.stack td{height:auto;min-height:0;padding:0;text-align:left;font-size:14.5px;font-weight:650;line-height:1.3}
+  .lx table.stack td::before{position:static;display:block;width:auto;margin:0 0 3px;font-size:11.5px;font-weight:500}
+  .lx table.stack td:first-child{grid-column:1/-1;padding:0}
+  .lx table.stack td:first-child::before{display:none}
+  .lx table.stack td.lx-st{grid-column:1/-1;margin-top:-4px}
+  .lx table.stack td.lx-st::before{display:none}
+  .lx table.stack td.hide-stack,.lx table.stack td.lx-o{display:none}
+  .lx table.stack td:is(.lx-q,.lx-m):not(.hide-stack){display:block}
+  .lx table.stack td:not(:first-child){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lx table.stack td.empty{grid-column:1/-1}
+  .lx table.stack .who{max-width:100%}
+  .lx table.stack .lx-g{justify-items:start;min-width:0;width:100%;max-width:150px}
+  .lx table.stack .mrow{justify-content:flex-start}
+  .lx table.stack .lx-sub{display:none}
+}
+/* the smallest phones: two facts across, so a Rupiah figure still fits */
+@container (max-width:300px){.lx table.stack tr{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){
+  /* the list is the page: its number cards go in one sideways strip, so the first rows show without a long scroll */
+  .grid.lx-k{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;margin-inline:calc(var(--gut,16px) * -1);padding:2px var(--gut,16px) 6px;scroll-padding-inline:var(--gut,16px)}
+  .grid.lx-k::-webkit-scrollbar{display:none}
+  .grid.lx-k > .kpi{flex:0 0 min(62%,240px);scroll-snap-align:start}
+  .lx-fmt{width:100%}
+  .lx-fmt .seg{display:flex;width:100%}
+  .lx-fmt .seg button{flex:1;height:42px;padding:0 6px}
+  .lx-fmt .seg button:not(.on){background:none;box-shadow:none}
+  .lx-say{flex-basis:100%}
+  /* the chips scroll sideways in one line: seven of them would take a third of the screen */
+  .lx-chips{flex-wrap:nowrap;overflow-x:auto;margin-inline:calc(var(--pad) * -1);padding:2px var(--pad);scrollbar-width:none;scroll-padding-inline:var(--pad)}
+  .lx-chips::-webkit-scrollbar{display:none}
+  .lx-chips button{flex:none;height:40px;padding:0 8px 0 14px}
+}
+/* detail pop-ups: the six numbers take the full width (the bio is the first block now), and the creator pop-up carries the format switch */
+dialog.drawer .rec-b > .grid:has(> .kpi){grid-column:1/-1}
+dialog.drawer .rec-b > .grid:has(> .kpi) > .kpi .s{margin-top:2px}
+@media (max-width:900px){.lx-chips button{height:40px}} /* touch screens, tablets included: a full-size tap target */
+@media (max-width:360px){:is(.lx-fmt,.rx-fmt) .seg button .ic{display:none}} /* smallest phones: words only, the three names need the room */
+/* phone: the industry chips of the list page stay on one line and scroll, out to the screen edges */
+@media (max-width:640px){.page .lx-top > .seg{flex:0 0 calc(100% + 2 * var(--gut,16px));max-width:none;flex-wrap:nowrap;overflow-x:auto;margin-inline:calc(var(--gut,16px) * -1);padding:2px var(--gut,16px);scrollbar-width:none}.page .lx-top > .seg button{flex:none}}
+@media (max-width:820px){dialog.drawer .rec-h h2{white-space:normal;overflow-wrap:anywhere}} /* a long place name wraps on a phone instead of being cut */
+.rec-h .rx-fmt{flex:none;align-self:center}
+.rec-h .rx-fmt .seg button{height:34px;padding:0 13px;font-size:13px}
+@media (max-width:820px){.rec-h .rx-fmt{width:100%}.rec-h .rx-fmt .seg{display:flex;width:100%}.rec-h .rx-fmt .seg button{flex:1;height:40px}.rec-h .rx-fmt .seg button:not(.on){background:none;box-shadow:none}}

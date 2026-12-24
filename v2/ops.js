@@ -44,9 +44,9 @@ function dlg(title, sub, body, foot) {
 
 const st = {page: 'Payout run', month: '', src: 'db', vq: '', vf: '', rw: null, lf: null, runView: 'lines', runType: '', runQ: '',
             lbm: '', lbp: 0, lbPeriod: 0, bs: 'Linked', bq: '', bl: '', bc: '', ba: '', bf: '', bsort: 'gmv', bdir: -1, bpage: 0, nq: '',
-            dq: '', qm: '', qq: '', qf: '', cq: '', cp: '', kb: 0, lq: ''};
+            dq: '', qm: '', qq: '', qf: '', cq: '', cp: '', kb: 0, lq: '', bdq: '', bds: ''};
 const PAGES = {'Payout run': runPage, 'VIP payout': vipPage, 'Creator deals': dealPage, 'Leaderboard': lbPage, 'Creator databank': bankPage, 'New active rate': narPage,
-  'Partner agencies': agencyPage, 'Content QC': qcPage, 'Campaign results': campPage, 'Team boards': boardPage, 'Activity log': logPage, 'Data map': mapPage};
+  'Partner agencies': agencyPage, 'Content QC': qcPage, 'Campaign results': campPage, 'Team boards': boardPage, 'Activity log': logPage, 'Data map': mapPage, 'BD pipeline': bdPage};
 // a page head: the title, one short line, the controls, and the longer "how it is counted" one tap away
 const head = (title, text, tools = '', how = '') => `<div class="ph"><div><h1>${title}</h1><p>${text}</p>${how ? `<details class="how"><summary>How it is counted</summary><p>${how}</p></details>` : ''}</div>${tools ? `<div class="pt">${tools}</div>` : ''}</div>`;
 const monthSel = months => `<select data-on="month" aria-label="Month">${opts(months.map(m => [m, fm(m)]), st.month)}</select>`;
@@ -541,9 +541,33 @@ function bankDraw() {
         ${page.map(r => `<tr class="row" tabindex="0" data-act="bopen" data-h="${esc(r[I.handle])}">${BANK_COLS.map(([k, , num]) => cell[k] ? cell[k](r) : `<td class="${num ? 'n' : ''}">${num ? (r[I[k]] ? nf(r[I[k]]) : dash) : esc(r[I[k]] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table>`
         : `<p class="empty">No ${esc(d.status.toLowerCase())} creator matches this search or filter. <button class="link" data-act="bclear">Clear it</button></p>`}</div>`;
 }
+// ---------- BD pipeline: the deal list of the BD tables, stage by stage (money in US dollars, as entered there) ----------
+const BD_TONE = {Negotiation: 'warn', 'Deal Closed': 'good', 'On Going': 'good'}, us = n => '$' + nf(n);
+async function bdPage() { st.bd = await api('bd'); bdDraw(); }
+function bdDraw() {
+  const d = st.bd, q = st.bdq.trim().toLowerCase(), by = s => d.deals.filter(r => r.stage === s), max = Math.max(1, ...d.stages.map(s => by(s).length));
+  const rows = d.deals.filter(r => (!st.bds || r.stage === st.bds) && (!q || [r.brand, r.industry, r.location].join(' ').toLowerCase().includes(q)));
+  const open = d.deals.filter(r => d.stages.indexOf(r.stage) < 3).length, run = d.deals.filter(r => r.stage === 'Deal Closed' || r.stage === 'On Going').length, gmv = sumOf(d.deals, r => r.gmv), tg = +(d.targets.find(t => t.key === 'bd_gmv') || {}).value;
+  $('#main').innerHTML = head('BD pipeline', 'Brand deals from first contact to done.', '', `The deal list kept in the BD tables, last changed on ${fd(d.as_of)}. Money on this page is in US dollars, as entered there. A deal moves through six stages. GMV, views and orders are filled in once the content is live.`)
+    + `<div class="sum"><span class="big"><span class="lab">GMV on deals</span><b>${us(gmv)}</b></span><span><span class="lab">Deals</span><b>${nf(d.deals.length)}</b></span><span><span class="lab">Open</span><b>${nf(open)}</b></span><span><span class="lab">Running</span><b>${nf(run)}</b></span>
+        <span><span class="lab">Completed</span><b>${nf(by('Completed').length)}</b></span><span><span class="lab">Orders</span><b>${nf(sumOf(d.deals, r => r.orders))}</b></span><span><span class="lab">Views</span><b>${nf(sumOf(d.deals, r => r.views))}</b></span>
+        <span class="say">${tg ? `${pc(gmv, tg)} of the ${us(tg)} BD target. ` : ''}List last changed ${fd(d.as_of)}.</span></div>
+      <h3>Stages</h3><div class="tbl"><table><thead><tr><th>Stage</th><th class="n">Deals</th><th>Share of deals</th><th class="n">Creators</th><th class="n">Orders</th><th class="n">GMV</th></tr></thead><tbody>
+        ${d.stages.map(s => { const L = by(s), g = sumOf(L, r => r.gmv); return `<tr class="row${st.bds === s ? ' on' : ''}" tabindex="0" data-act="bds" data-v="${esc(st.bds === s ? '' : s)}"><td><b>${esc(s)}</b></td><td class="n">${nf(L.length)}</td><td><span class="sbar"><i style="width:${L.length / max * 100}%"></i></span></td><td class="n">${nf(sumOf(L, r => r.creators))}</td><td class="n">${nf(sumOf(L, r => r.orders))}</td><td class="n">${g ? us(g) : dash}</td></tr>`; }).join('')}</tbody></table></div>
+      <h3>${st.bds ? esc(st.bds) : 'All deals'}</h3><div class="tools"><input type="search" data-on="bdq" value="${esc(st.bdq)}" placeholder="Search brand, industry or city" aria-label="Search brand, industry or city">${st.bds ? '<button class="btn" data-act="bds" data-v="">Show all stages</button>' : ''}</div>
+      <div class="tbl"><table><thead><tr><th>Brand</th><th>Stage</th><th>Runs</th><th class="n">Creators</th><th class="n">Views</th><th class="n">Orders</th><th class="n">GMV</th></tr></thead><tbody>
+        ${rows.map(r => `<tr class="row" tabindex="0" data-act="bdopen" data-id="${esc(r.id)}"><td class="who w"><b>${esc(r.brand)}</b><span>${esc([r.industry, r.location].filter(Boolean).join(' · '))}</span></td><td><span class="tag ${BD_TONE[r.stage] || ''}">${esc(r.stage)}</span></td><td>${r.start_date ? `${fd(r.start_date)} to ${fd(r.end_date)}` : dash}</td><td class="n">${nf(r.creators)}</td><td class="n">${+r.views ? nf(r.views) : dash}</td><td class="n">${+r.orders ? nf(r.orders) : dash}</td><td class="n">${+r.gmv ? us(r.gmv) : dash}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">No deal matches. Clear the search or show all stages.</td></tr>'}</tbody></table></div>
+      ${d.merchants.length ? `<h3>Merchant notes for BD</h3><div class="tbl"><table><thead><tr><th>Merchant</th><th class="n">GMV</th><th class="n">Posts</th><th>Coverage</th><th>Sales strength</th><th>Next step for BD</th></tr></thead><tbody>
+        ${d.merchants.map(m => `<tr><td class="who w"><b>${esc(m.merchant)}</b><span>${esc([m.industry, m.region].filter(Boolean).join(' · '))}</span></td><td class="n">${us(m.gmv)}</td><td class="n">${nf(m.posts)}</td><td>${esc(m.coverage || '')}</td><td>${esc(m.efficiency || '')}</td><td class="w">${esc(m.direction_bd || '')}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
+}
+function bdOpen(id) {
+  const r = st.bd.deals.find(x => String(x.id) === String(id)), f = (lab, v) => v ? `<tr><td class="muted">${lab}</td><td class="w">${esc(v)}</td></tr>` : ''; if (!r) return;
+  dlg(esc(r.brand), esc([r.industry, r.location].filter(Boolean).join(' · ')), `<div class="tbl"><table><tbody>${f('Stage', r.stage)}${f('Status', r.status)}${f('First contact', fd(r.date))}${f('Visit', fd(r.visit_date))}${f('Runs', r.start_date ? `${fd(r.start_date)} to ${fd(r.end_date)}` : '')}${f('Length', r.duration)}
+    ${f('Creators', +r.creators ? nf(r.creators) : '')}${f('Scope of work', r.sow)}${f('Views', +r.views ? nf(r.views) : '')}${f('Click rate', +r.ctr ? r.ctr + '%' : '')}${f('Order rate', +r.cvr ? r.cvr + '%' : '')}${f('Orders', +r.orders ? nf(r.orders) : '')}${f('GMV', +r.gmv ? us(r.gmv) : '')}${f('Last changed', fd(r.updated))}</tbody></table></div>`);
+}
 async function bankOpen(h) {
   const d = await api('creator/' + encodeURIComponent(h)), p = d.profile || {}, q = d.qc, mv = d.moved, f = (lab, v) => v ? `<tr><td class="muted">${lab}</td><td class="w">${esc(v)}</td></tr>` : '';
-  dlg(esc(h), esc(p.display_name || ''), `<div class="tbl"><table><tbody>${f('Level', p.creator_level)}${f('Category', p.category)}${f('Agency', p.agency)}${f('Followers', p.followers && nf(p.followers) + (p.follower_tier ? ` · ${p.follower_tier}` : ''))}${f('Link status', p.link_status)}${f('Linked', fd(p.linked_date))}${f('Link ends', fd(p.unlinked_date))}
+  dlg(esc(h), esc(p.display_name || ''), `${parent !== window ? `<div class="tools"><button class="btn" data-act="prof" data-h="${esc(h)}">Performance profile</button><span class="muted">Numbers, forecast and bio</span></div>` : ''}<div class="tbl"><table><tbody>${f('Level', p.creator_level)}${f('Category', p.category)}${f('Agency', p.agency)}${f('Followers', p.followers && nf(p.followers) + (p.follower_tier ? ` · ${p.follower_tier}` : ''))}${f('Link status', p.link_status)}${f('Linked', fd(p.linked_date))}${f('Link ends', fd(p.unlinked_date))}
       ${f('City', [p.city, p.province].filter(Boolean).join(', '))}${f('Gender and age', [({'Perempuan': 'Female', 'Laki-Laki': 'Male'})[p.gender] || p.gender, p.age_group].filter(Boolean).join(', '))}${f('Content style', [p.visual_style, p.content_persona].filter(Boolean).join(' · '))}
       ${f('Bound cash', +p.bound_cash ? rp(p.bound_cash) : '')}${f('Salary', +p.salary ? rp(p.salary) : '')}${f('Scope of work', p.sow)}${f('Requirement', p.requirement)}${f('Benefit', p.additional_benefit_detail)}${f('Notes', p.notes)}
       ${f('Content review (QC)', q && +q.reviewed ? `${nf(q.reviewed)} of ${nf(q.posts)} posts reviewed · average score ${q.score} of 15 · ${nf(q.good)} Very Good or Good, ${nf(q.weak)} Fair or Poor · last review ${fd(q.last_review)}` : '')}
@@ -700,6 +724,7 @@ const MAP = [
   ['Renewal status', 'creator_databank.renewal_outreach', 'One row per creator.'],
   ['Content review results', 'qc.posts', 'Only posts a reviewer saved count. Posts dated from 1 August 2026.'],
   ['Campaign results', 'campaign_specialist.raw', 'Totals on the export day, per video.'],
+  ['BD deals, merchant notes for BD, BD targets', 'bdops.bd_campaigns, ops_merchants, targets', 'The BD list as it stands, in US dollars. Stages are set by hand in the BD app.'],
   ['Task boards', 'tracker.workspace', 'Boards, columns and cards. Read only.'],
   ['Targets and KPI policies', 'dbt_ttls/seeds/*.csv', 'TTLS, level, LIVE and CA targets for November and December 2026.'],
   ['Programs, rules, periods, standings, winners, prizes', 'leaderboard.activations, activation_rules, activation_periods, activation_leaderboard', 'Standings are read as they are. A prize is final once its period is frozen. ' + (window.OPS_SAMPLE ? LB_SAVED : 'Set-up changes stay in the local copy.')],
@@ -727,7 +752,7 @@ const TTGO_WORD = {used: 'Read by a page', same: 'Same data, another table', non
 const SHOWN = {'master_pool.creator_management': 'Creator databank and every creator page', 'master_pool.creator_deal': 'Bound cash', 'master_pool.agency_map': 'Partner agencies', 'master_pool.category_map': 'Creator databank',
   'leaderboard.activations': 'Leaderboard admin', 'leaderboard.activation_rules': 'Leaderboard admin', 'leaderboard.activation_periods': 'Leaderboard admin, Payout run', 'leaderboard.activation_leaderboard': 'Leaderboard admin, Payout run',
   'leaderboard.activation_exclusions': 'Leaderboard admin', 'leaderboard.activation_forced_eligible': 'Leaderboard admin', 'creator_databank.renewal_outreach': 'Creator databank', 'campaign_specialist.raw': 'Campaign results',
-  'qc.posts': 'Content quality (QC)', 'tracker.workspace': 'Task boards'};
+  'bdops.bd_campaigns': 'BD pipeline', 'bdops.ops_merchants': 'BD pipeline', 'bdops.targets': 'BD pipeline', 'qc.posts': 'Content quality (QC)', 'tracker.workspace': 'Task boards'};
 const LEFT = [[/^crm\./, 'Sales CRM: a separate app, no TikTok GO data'], [/\.(users?|app_user|app_session|sessions|allowed_users|reviewers|audit_logs?|export_log|read_seen|import_log|_prisma_migrations|workspace_history|visits|images)$/, 'Logins, audit and housekeeping: left out on purpose'],
   [/bak_|_bak|_staging$/, 'Backup or loading table'], [/^qc\.assignments$/, 'Which reviewer has which post: stays in the QC app'], [/^public\./, 'A view over master_pool'],
   [/^leaderboard\.homepage_banners$/, 'Banner pictures of the public leaderboard'], [/^leaderboard\.tiktok_go_/, 'The leaderboard’s own copy of TikTok GO sales; the app uses the ttgo tables']];
@@ -822,7 +847,9 @@ const ACT = {
   dcsv: () => csv(`bound-cash-${st.deal.month}.csv`, ['Username', 'Name', 'Level', 'Agency', 'Link status', 'Linked', 'Link ends', 'Bound cash', 'Salary', 'Valid posts', 'Valid LIVE', 'Redeemed GMV'], st.deal.rows.map(r => [r.handle, r.name || '', r.level || '', r.agency || '', r.status || '', r.linked || '', r.link_ends || '', +r.bound_cash || 0, +r.salary || 0, +r.valid_posts || 0, +r.live_valid || 0, +r.gmv || 0])),
   agopen: t => { st.ba = t.dataset.a; st.bs = 'Linked'; st.bl = st.bc = st.bf = st.bq = ''; nav('Creator databank'); },
   qcsv: () => { const d = st.qc; csv(`content-qc-${d.month}.csv`, ['Username', 'Name', 'Posts', 'Reviewed', 'Very Good', 'Good', 'Fair', 'Poor', 'Average score', 'High-view posts', 'Most common problem'], qcRows()); },
-  cpick: t => campPick(t.dataset.c, true), kb: t => { st.kb = +t.dataset.v; boardDraw(); }, lq: t => { st.lq = t.dataset.v; logDraw(); },
+  cpick: t => campPick(t.dataset.c, true), bds: t => { st.bds = t.dataset.v; bdDraw(); }, bdopen: t => bdOpen(t.dataset.id),
+  prof: t => { $('#dlg').close(); parent.postMessage({ttlsGo: ['creator-analyst', 'Creator check', {creator: t.dataset.h}]}, '*'); },
+  kb: t => { st.kb = +t.dataset.v; boardDraw(); }, lq: t => { st.lq = t.dataset.v; logDraw(); },
 };
 const ON = {
   month: t => { st.month = t.value; render(); }, vq: t => { st.vq = t.value; vipDraw(); refocus('vq'); }, vf: t => { st.vf = t.value; vipDraw(); },
@@ -842,7 +869,7 @@ const ON = {
   bq: t => { st.bq = t.value; st.bpage = 0; bankDraw(); refocus('bq'); }, bl: t => { st.bl = t.value; st.bpage = 0; bankDraw(); }, bc: t => { st.bc = t.value; st.bpage = 0; bankDraw(); },
   ba: t => { st.ba = t.value; st.bpage = 0; bankDraw(); }, bf: t => { st.bf = t.value; st.bpage = 0; bankDraw(); },
   nq: t => { st.nq = t.value; narDraw(); refocus('nq'); }, dq: t => { st.dq = t.value; dealDraw(); refocus('dq'); },
-  qm: t => { st.qm = t.value; render(); }, qq: t => { st.qq = t.value; qcDraw(); refocus('qq'); }, qf: t => { st.qf = t.value; qcDraw(); }, cq: t => { st.cq = t.value; campDraw(); refocus('cq'); },
+  qm: t => { st.qm = t.value; render(); }, qq: t => { st.qq = t.value; qcDraw(); refocus('qq'); }, qf: t => { st.qf = t.value; qcDraw(); }, cq: t => { st.cq = t.value; campDraw(); refocus('cq'); }, bdq: t => { st.bdq = t.value; bdDraw(); refocus('bdq'); },
 };
 // a redraw replaces the search box: put the cursor back at its end
 function refocus(k) { const e = $(`[data-on="${k}"]`); if (e) { e.focus(); e.setSelectionRange(e.value.length, e.value.length); } }
@@ -871,6 +898,9 @@ function cards(root) {
 // the sample build copies instead of downloading (see csv()), so its buttons say so
 const copyWord = () => { for (const b of document.querySelectorAll('button[data-act$="csv"], button[data-act="runget"]')) if (b.textContent === 'Download CSV') b.textContent = 'Copy CSV'; };
 new MutationObserver(() => { cards(document.body); if (window.OPS_SAMPLE) copyWord(); }).observe(document.body, {childList: true, subtree: true});
-addEventListener('message', e => { const d = e.data || {}; if (d.ttlsPage && d.ttlsPage !== st.page) nav(d.ttlsPage); });
+addEventListener('message', e => { const d = e.data || {}; if (d.ttlsPage && d.ttlsPage !== st.page) nav(d.ttlsPage);
+  if (d.ttlsOpen && d.ttlsOpen.bank) bankOpen(String(d.ttlsOpen.bank)).catch(x => toast(window.OPS_SAMPLE ? 'This record is not in the sample.' : x.message)); });
+// the search shortcut belongs to the frame around the page
+addEventListener('keydown', e => { if (parent !== window && (e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); parent.postMessage({ttlsFind: 1}, '*'); } });
 addEventListener('hashchange', () => { const p = decodeURIComponent(location.hash.slice(1)); if (p !== st.page) nav(p); });
 nav(decodeURIComponent(location.hash.slice(1)));

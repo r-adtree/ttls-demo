@@ -2762,7 +2762,7 @@ function columns(items, {fmt = N, height = 220, ref} = {}) {
     return s;
   }, height, 'Column chart');
 }
-function table(cols, rows, {pageSize = 10, sortKey, dir = -1, search = true, tools, state, wide, stack} = {}) {
+function table(cols, rows, {pageSize = 10, sortKey, dir = -1, search = true, tools, state, wide, stack, xcols} = {}) {
   // stack: on a phone each row becomes a block (name first); a list of keys also leaves those columns out of the block
   const hid = k => Array.isArray(stack) && stack.includes(k) ? ' hide-stack' : '';
   // state (optional) keeps filter, sort and page when the page re-renders
@@ -2770,7 +2770,7 @@ function table(cols, rows, {pageSize = 10, sortKey, dir = -1, search = true, too
   const box = h('div');
   const draw = () => {
     if (state) Object.assign(state, {q, key, d, page});
-    let list = rows.filter(r => !q || cols.some(c => c.k && String(r[c.k] ?? '').toLowerCase().includes(q)));
+    let list = rows.filter(r => !q || (r._q != null ? r._q.includes(q) : cols.some(c => c.k && String(r[c.k] ?? '').toLowerCase().includes(q))));
     if (key) list = [...list].sort((a, b) => (a[key] > b[key] ? 1 : a[key] < b[key] ? -1 : 0) * d);
     const size = ui.ps || Math.min(pageSize, 10), pages = Math.max(1, Math.ceil(list.length / size)); page = Math.min(page, pages - 1);
     const shown = list.slice(page * size, page * size + size), from = list.length ? page * size + 1 : 0;
@@ -2778,9 +2778,9 @@ function table(cols, rows, {pageSize = 10, sortKey, dir = -1, search = true, too
     const go = n => { page = n; draw(); };
     put(box,
       search || tools ? h('div', {class: 'tools'}, search ? h('label', {class: 'tsearch'}, shIc('search', 15), h('input', {type: 'search', placeholder: 'Filter', value: q, 'aria-label': 'Filter rows', oninput: e => { q = e.target.value.toLowerCase(); page = 0; draw(); const i = box.querySelector('input'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }})) : null,
-        tools || null, h('span', {class: 'count'}, `${list.length} ${list.length === 1 ? 'row' : 'rows'}`), h('button', {class: 'btn sm', onclick: () => exportCsv(cols, list)}, 'Export CSV')) : null,
+        tools || null, h('span', {class: 'count'}, `${list.length} ${list.length === 1 ? 'row' : 'rows'}`), h('button', {class: 'btn sm', onclick: () => exportCsv(xcols || cols, list)}, 'Export CSV')) : null,
       // sortable headers are buttons, so they take keyboard focus (kept after the redraw)
-      h('div', {class: wide ? 'tbl wide' : 'tbl'}, h('table', {class: stack ? 'stack' : null}, h('thead', {}, h('tr', {}, cols.map((c, i) => h('th', {class: (c.num ? 'n' : '') + hid(c.k), title: c.tip || null, 'aria-sort': key === c.k && c.k ? (d > 0 ? 'ascending' : 'descending') : null},
+      h('div', {class: wide ? 'tbl wide' : 'tbl'}, h('table', {class: stack ? 'stack' : null}, h('thead', {}, h('tr', {}, cols.map((c, i) => h('th', {class: (c.num ? 'n' : '') + hid(c.k) + (c.cls ? ' ' + c.cls : ''), title: c.tip || null, 'aria-sort': key === c.k && c.k ? (d > 0 ? 'ascending' : 'descending') : null},
         c.k && !c.fixed ? h('button', {type: 'button', onclick: () => { d = key === c.k ? -d : -1; key = c.k; draw(); box.querySelectorAll('th')[i].querySelector('button').focus(); }}, c.label, key === c.k ? (d > 0 ? ' ↑' : ' ↓') : '') : c.label)))),
         h('tbody', {}, shown.length ? shown.map(r => { const open = opener(r); return h('tr', {class: open ? 'open' : null, onclick: open ? e => { if (!e.target.closest('button,select,input,a')) open(); } : null}, cols.map(c => h('td', {class: (c.num ? 'n' : '') + (c.cls ? ' ' + c.cls : '')}, c.render ? c.render(r) : c.fmt ? c.fmt(r[c.k], r) : String(r[c.k] ?? '')))); })
           : h('tr', {}, h('td', {colspan: cols.length, class: 'empty'}, 'Nothing here for this filter.'))))),
@@ -2823,7 +2823,7 @@ function download(name, blob) { if (sampleCopy(name, blob)) return; const url = 
 function exportCsv(cols, list) {
   const cs = cols.filter(c => c.k && c.label && !c.fixed);
   const q = v => { const t = typeof v === 'number' ? Math.round(v * 100) / 100 : v ?? ''; return `"${(typeof t === 'string' && /^[=+\-@\t\r]/.test(t) ? "'" + t : String(t)).replace(/"/g, '""')}"`; };
-  try { download(`matchmaking-${ui.page.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.csv`, new Blob(['﻿' + [cs.map(c => q(c.label)), ...list.map(r => cs.map(c => q(r[c.k])))].map(x => x.join(',')).join('\r\n')], {type: 'text/csv'}));
+  try { download(`matchmaking-${(LBL[ui.page] || ui.page).toLowerCase().replace(/[^a-z0-9]+/g, '-')}${ui.f && ui.f.type ? '-' + ui.f.type.toLowerCase() : ''}.csv`, new Blob(['﻿' + [cs.map(c => q(c.label)), ...list.map(r => cs.map(c => q(r[c.k])))].map(x => x.join(',')).join('\r\n')], {type: 'text/csv'}));
     toast(`Exported ${list.length} rows.`); } catch { toast('Could not build the file. Try again.'); }
 }
 // true when the workbook was written, so the caller only then says "Downloaded".
@@ -3102,7 +3102,7 @@ function overviewData() {
   const sellers = (m, b) => m.filter(x => keepM(x) && x.gr > 0).length + b.filter(x => x.gr > 0).length;
   const grp = (keep, live, st) => { const pk = L => st ? inLine(L, st) : L.filter(keep), cu = pk(S), a = tot(cu), b = tot(pk(Sp));
     return {v: live == null ? a.gr + a.lgr : live ? a.lgr : a.gr, p: live == null ? b.gr + b.lgr : live ? b.lgr : b.gr, ac: cu.filter(on).length, n: nB(cu)}; };
-  const streams = SD.map(st => ({label: st.label, dot: st.c, ...grp(null, st.live, st), open: () => { ui.page = st.live ? 'Creator · LIVE' : 'Creator · Video'; if (!st.live) ui.f.ind = st.ind; render(); }}));
+  const streams = SD.map(st => ({label: st.label, dot: st.c, ...grp(null, st.live, st), open: () => { ui.page = st.live ? 'Creator · LIVE' : 'Creator · Video'; if (!st.live) { ui.f.ind = st.ind; ui.f.type = 'Video'; } render(); }}));
   const regions = REGIONS.map(r => ({label: r, ...grp(s => REGION[s.c.city] === r), open: () => { ui.f.area = 'r:' + r; render(); }})).filter(x => x.v || x.p).sort((a, b) => b.v - a.v);
   const levels = LV.filter(l => !ui.f.lvl || l === ui.f.lvl).map(l => ({label: l, dot: LVC[l], ...grp(s => s.lvl === l), open: () => { ui.f.lvl = l; render(); }}));
   const topM = [...M.filter(x => keepM(x) && x.gr > 0).map(x => ({name: x.m.name, sub: `${indL(x.m.ind)} · ${x.m.city}`, kind: 'Video', g: x.gr, gp: Mp[x.m.i].gr, _open: () => openMerchant(x.m.i)})),
@@ -3241,7 +3241,7 @@ PAGES['Summary'] = () => {
   const bd = ui.tab.sbd || 'st', gOf = (t, st) => st ? (st.live ? {g: t.lgr, od: t.lod, gs: t.lgs} : {g: t.gr, od: t.od, gs: t.gs}) : {g: t.gr + t.lgr, od: t.od + t.lod, gs: t.gs + t.lgs};
   const groups = bd === 'reg' ? REGIONS.map(r => ({name: r, keep: s => REGION[s.c.city] === r, open: () => { ui.f.area = 'r:' + r; render(); }}))
     : bd === 'lvl' ? LV.filter(l => !ui.f.lvl || l === ui.f.lvl).map(l => ({name: l, lvl: true, keep: s => s.lvl === l, open: () => { ui.f.lvl = l; render(); }}))
-    : SD.map(st => ({name: st.label, st, c: st.c, keep: s => inStream(s, st), open: () => { ui.page = st.live ? 'Creator · LIVE' : 'Creator · Video'; if (!st.live) ui.f.ind = st.ind; render(); }}));
+    : SD.map(st => ({name: st.label, st, c: st.c, keep: s => inStream(s, st), open: () => { ui.page = st.live ? 'Creator · LIVE' : 'Creator · Video'; if (!st.live) { ui.f.ind = st.ind; ui.f.type = 'Video'; } render(); }}));
   const rows = groups.map(gr => { const pk = L => gr.st ? inLine(L, gr.st) : L.filter(gr.keep), a = gOf(tot(pk(S)), gr.st), b = gOf(tot(pk(Sp)), gr.st); return {...gr, g: a.g, gp: b.g, chg: ratio(a.g, b.g), od: a.od, aov: ratio(a.gs, a.od), _open: gr.open}; }).filter(r => r.g || r.gp);
   const gT = sum(rows, r => r.g) || 1;
   return [situation,
@@ -4172,7 +4172,7 @@ function openCreator(i) {
   const x = LV.indexOf(s.lvl), next = LV[x + 1], monthG = (() => { let g = 0; for (let d = P.m.s; d <= P.b; d++) g += gmvDay(c, d); return g; })(), pace = monthG / (P.b - P.m.s + 1) * P.m.n;
   const links = c.links.map(([mi, w]) => ({m: D.merchants[mi], w, g: s.gr * w, np: s.np * w})).sort((a, b) => b.g - a.g);
   const rooms = c.L ? D.rooms.filter(r => r.c === i && r.d <= P.b).slice(-8).reverse() : [];
-  drawer([avatar(c.handle), h('div', {style: 'flex:1;min-width:0'}, h('h2', {}, c.handle), h('div', {class: 'muted small'}, `${indL(c.ind)} · ${c.city} · ${c.join ? `linked ${dLab(c.join)}` : 'linked before May'}`),
+  drawer([avatar(c.handle), h('div', {style: 'flex:1;min-width:0'}, h('h2', {}, c.handle), h('div', {class: 'muted small'}, `${indL(c.ind)} · ${c.city} · ${c.join ? `linked ${dLab(c.join)}` : `linked before ${dLab(0)}`}`),
     h('div', {class: 'chips'}, levelChip(s.lvl), chip(...vStatus(s, P), false), c.L ? chip('Does LIVE', '--fmt-live', false) : null), mmLinks(c))],
   [h('div', {class: 'kblock'}, ...(vk => c.L ? [sec('Total and video', vk), sec('LIVE', h('div', {class: 'grid'}, mini('LIVE GMV', Rp(s.lgr), dd(s.lgr, p.lgr)), mini('Sessions', N(s.ses)), mini('Valid', N(s.val)), mini('Hours', (s.sec / 3600).toFixed(1)), mini('Entering', rt(s.en, s.vwr)), mini('Purchase', rt(s.lod, s.en))))] : [vk])(
       h('div', {class: 'grid'}, mini('Redeemed GMV', Rp(s.gmv), dd(s.gmv, p.gmv)), mini('Orders', N(s.od + s.lod), dd(s.od + s.lod, p.od + p.lod)), mini('New posts', N(s.np), dd(s.np, p.np)), mini('Views', N(s.vw)), mini('CTR', rt(s.ck, s.vw)), mini('CVR', rt(s.od, s.ck))))),
@@ -4188,10 +4188,10 @@ function openCreator(i) {
 }
 function openMerchant(i) {
   const m = D.merchants[i], P = period(), x = mstats(P.a, P.b)[i], xp = mstats(P.pa, P.pb)[i];
-  const tr = Array.from({length: P.n}, (_, k) => { const d = P.m.s + k; return sum(D.creators.filter(c => c.links.some(([mi]) => mi === i)), c => c.V.gr[d] * c.links.find(([mi]) => mi === i)[1]); });
+  const mcs = D.creators.filter(c => c.links.some(([mi]) => mi === i)).map(c => [c, c.links.find(([mi]) => mi === i)[1]]), trOf = (s0, n) => Array.from({length: n}, (_, k) => sum(mcs, ([c, w]) => c.V.gr[s0 + k] * w)), tr = trOf(P.m.s, P.n), trp = trOf(P.pm.s, Math.min(P.n, P.pm.n));
   drawer([avatar(m.name), h('div', {style: 'flex:1;min-width:0'}, h('h2', {}, m.name), h('div', {class: 'muted small'}, `${indL(m.ind)} · ${m.city}`), h('div', {class: 'chips'}, m.x27 ? chip('Top 27', '--ops', false) : null, m.promoted ? chip('Promoted', '--base', false) : chip('Not promoted', '--muted', false), m.x27 ? chip('On the 27 list', '--ops', false) : null))],
-  [h('div', {class: 'grid'}, mini('Redeemed GMV', Rp(x.gr), dd(x.gr, xp.gr)), mini('Orders', N(x.od)), mini('New posts', N(x.np)), mini('Active creators', N(x.act)), mini('CTR', rt(x.ck, x.vw)), mini('CVR', rt(x.od, x.ck))),
-    sec(`GMV by day · ${P.m.label}`, area([{name: 'GMV', values: tr, c: '--fmt-video'}], Array.from({length: P.n}, (_, k) => String(k + 1)), {fmt: short, height: 160})),
+  [h('div', {class: 'grid'}, mini('Redeemed GMV', Rp(x.gr), dd(x.gr, xp.gr)), mini('Orders', N(x.od), dd(x.od, xp.od)), mini('New posts', N(x.np), dd(x.np, xp.np)), mini('Active creators', N(x.act), dd(x.act, xp.act)), mini('CTR', rt(x.ck, x.vw), dd(ratio(x.ck, x.vw), ratio(xp.ck, xp.vw))), mini('CVR', rt(x.od, x.ck), dd(ratio(x.od, x.ck), ratio(xp.od, xp.ck)))),
+    sec(`GMV by day · ${P.m.label}`, area([{name: P.m.k, values: tr, c: '--fmt-video'}, {name: P.pm.k, values: trp, c: '--muted', dash: true, fill: false}], Array.from({length: P.n}, (_, k) => String(k + 1)), {fmt: short, height: 160})),
     sec('What sold here', table([{k: 'name', label: 'Product'}, {k: 'od', label: 'Orders', num: true, fmt: N}, {k: 'gr', label: 'GMV', num: true, fmt: Rp}, {k: 'sh', label: 'Share', num: true, fmt: v => v + '%'}],
       vprods(m, x.gr, x.od).map(pp => ({...pp, sh: pct(pp.gr, x.gr)})), {search: false, sortKey: 'gr', pageSize: 6})),
     sec('Creators selling here', pairTable(vpairs(P.a, P.b, (s2, m2) => m2.i === i), {by: 'creator', open: r => openCreator(r.ci), pageSize: 8, search: false, only: true})),
@@ -4200,10 +4200,10 @@ function openMerchant(i) {
 }
 function openBrand(i) {
   const br = D.brands[i], P = period(), x = bstats(P.a, P.b)[i], xp = bstats(P.pa, P.pb)[i];
-  const tr = Array.from({length: P.n}, (_, k) => sum(D.rooms.filter(r => r.d === P.m.s + k), r => { const x = r.bl.find(y => y[0] === i); return x ? r.gr * x[1] : 0; }));
+  const trOf = (s0, n) => { const t = new Array(n).fill(0); for (const r of D.rooms) { const k = r.d - s0, y = k >= 0 && k < n && r.bl.find(z => z[0] === i); if (y) t[k] += r.gr * y[1]; } return t; }, tr = trOf(P.m.s, P.n), trp = trOf(P.pm.s, Math.min(P.n, P.pm.n));
   drawer([avatar(br.name), h('div', {style: 'flex:1;min-width:0'}, h('h2', {}, br.name), h('div', {class: 'muted small'}, 'Dining LIVE brand'), h('div', {class: 'chips'}, br.promoted ? chip('Promoted', '--base', false) : chip('Not promoted', '--muted', false)))],
-  [h('div', {class: 'grid'}, mini('Redeemed GMV', Rp(x.gr), dd(x.gr, xp.gr)), mini('Sessions', N(x.ses)), mini('Valid', N(x.val)), mini('Creators', N(x.crs.size)), mini('Orders', N(x.od)), mini('AOV', Rp(ratio(x.gs, x.od)))),
-    sec(`GMV by day · ${P.m.label}`, area([{name: 'GMV', values: tr, c: '--fmt-live'}], Array.from({length: P.n}, (_, k) => String(k + 1)), {fmt: short, height: 160})),
+  [h('div', {class: 'grid'}, mini('Redeemed GMV', Rp(x.gr), dd(x.gr, xp.gr)), mini('Sessions', N(x.ses), dd(x.ses, xp.ses)), mini('Valid', N(x.val), dd(x.val, xp.val)), mini('Creators', N(x.crs.size), dd(x.crs.size, xp.crs.size)), mini('Orders', N(x.od), dd(x.od, xp.od)), mini('AOV', Rp(ratio(x.gs, x.od)), dd(ratio(x.gs, x.od), ratio(xp.gs, xp.od)))),
+    sec(`GMV by day · ${P.m.label}`, area([{name: P.m.k, values: tr, c: '--fmt-live'}, {name: P.pm.k, values: trp, c: '--muted', dash: true, fill: false}], Array.from({length: P.n}, (_, k) => String(k + 1)), {fmt: short, height: 160})),
     sec('Products', table([{k: 'name', label: 'Product'}, {k: 'price', label: 'Price', num: true, fmt: Rp}, {k: 'od', label: 'Orders', num: true, fmt: N}, {k: 'gr', label: 'GMV', num: true, fmt: Rp}, {k: 'sh', label: 'Share', num: true, fmt: v => v + '%'}],
       x.prod.map(pp => ({name: pp.p.name, price: pp.p.price, od: pp.od, gr: pp.gr, sh: pct(pp.gr, x.gr)})), {search: false, sortKey: 'gr', pageSize: 6})),
     sec('Creators selling it', pairTable(lpairs(P.a, P.b, (s2, b2) => b2.i === i), {by: 'creator', live: true, open: r => openCreator(r.ci), pageSize: 8, search: false, only: true})),
@@ -4551,7 +4551,7 @@ function paceCard(ys, P, tgt, title) {
   let fx = mtd; const fcCum = fc ? [mtd, ...fc.fc.map(v => (fx += v))] : null, same = prevCum[k - 1], ch = fc && tgt ? fc.chance(tgt) : null;
   const labels = Array.from({length: n}, (_, i) => dLab(m.s + i));
   const series = [{name: 'This month', values: cum, c: '--base', w: 2.6, fill: true}, ...(prevCum.length ? [{name: `${pm.k}, full month`, values: prevCum, c: '--muted', dash: true}] : []),
-    ...(tgt ? [{name: 'Target line', values: Array.from({length: n}, (_, i) => tgt / n * (i + 1)), c: '--yellow-line', dash: true}] : []), ...(fcCum ? [{name: 'Forecast', values: fcCum, c: '--s4', dash: true, off: k - 1}] : [])];
+    ...(tgt ? [{name: 'Target line', values: Array.from({length: n}, (_, i) => tgt / n * (i + 1)), c: '--yellow-line', dash: true}] : []), ...(fcCum ? [{name: 'Forecast', values: fcCum, c: '--base', dash: true, off: k - 1}] : [])];
   const need = tgt && left > 0 && mtd < tgt ? (tgt - mtd) / left : null, w7 = d7 === 7 ? '7 days' : d7 === 1 ? 'last day' : `${d7} days`;
   const blocks = [['Month to date', Rp(mtd), [`day ${k} of ${n}`, same ? [' \u00b7 ', pchg(mtd, same), ` vs ${pm.k}`] : null]], [`Per day, last ${w7}`, Rp(avg7), `month so far ${Rp(mtd / k)}`],
     tgt ? ['Target', Rp(tgt), `${pct(mtd, tgt)}% reached`] : null, need != null && avg7 ? ['Needed per day', Rp(need), (Math.round(Math.abs(need / avg7 - 1) * 100) ? `${Math.round(Math.abs(need / avg7 - 1) * 100)}% ${need >= avg7 ? 'above' : 'below'} last ${w7}` : `in line with last ${w7}`)] : null,
@@ -4657,7 +4657,7 @@ function t27Split() { if (ui.f.t27 || ui.f.type === 'LIVE') return null; const P
         {k: 'chg', label: `vs ${P.plabel}`, num: true, render: r => dd(r.g, r.gp)}, {k: 'od', label: 'Orders', num: true, fmt: v => N(Math.round(v))}, {k: 'per', label: 'Per merchant', num: true, fmt: Rp, tip: 'GMV divided by the merchants that sold'}], R, {search: false, pageSize: 5, sortKey: ''})),
     card('Top 27 share', 'How much of each number comes from the Top 27 (27 of ' + N(T.n) + ' merchants).', hbars([['GMV', 'g'], ['Orders', 'od'], ['Posts', 'np'], ['Creators active', 'act'], ['Merchants', 'n']].map(([label, k]) => ({label, value: pct(R[0][k], T[k]), c: '--ops'})), {fmt: v => v + '%', max: 100}))); }
 { const put27 = name => { const o = PAGES[name]; if (!o) return; PAGES[name] = () => { const out = [].concat(o()).flat(Infinity).filter(Boolean); let node = null; try { node = t27Split(); } catch (e) {} if (node) { const k = out.findIndex(n => n && n.classList && (n.classList.contains('sx-strip') || n.querySelector('.kpi'))); out.splice(k >= 0 ? k + 1 : Math.min(1, out.length), 0, node); } return out; }; };
-  setTimeout(() => { for (const n of ['Merchant · Video', 'Creator · Video']) put27(n); if (GROUPS.some(g => g[0] === 'Performance' && g[2].includes('Trends') && !g[2].includes('Overview'))) put27('Summary'); try { render(); } catch (e) {} }); }
+  setTimeout(() => {  if (GROUPS.some(g => g[0] === 'Performance' && g[2].includes('Trends') && !g[2].includes('Overview'))) put27('Summary'); try { render(); } catch (e) {} }); }
 
 // automatic creator label (used by the status pages and by the creator record)
 // shortcut: labels are fixed rules on the last 30 days against the 30 days before, thresholds are placeholders to tune on real data
@@ -5261,7 +5261,7 @@ function render() {
     pick('Compare with', 'cmp', [['pm', 'Last month'], ['a3', '3-month average', mi < 3], ['a6', '6-month average', mi < 6], ['pp', 'Previous period'], ['cu', 'Custom']], cu ? 'cu' : ui.cmp.k, v => { ui.cmp = v === 'cu' ? {k: 'm', m: Math.max(0, mi - 2)} : {k: v}; render(); }, 'pm'),
     h('i', {class: 'fsep'}),
     pick('Industry', 'ind', [['', 'All'], ...IND_D.map(x => [x, indL(x)])], ui.f.ind || '', v => setF('ind', v)),
-    pick('Type', 'type', [['', 'All'], ['Video', 'Video'], ['LIVE', 'LIVE']], ui.f.type || '', v => setF('type', v)),
+    pick('Format', 'type', [['', 'Combined'], ['Video', 'Video'], ['LIVE', 'LIVE']], ui.f.type || '', v => setF('type', v)),
     pick('Creators', 'vip', [['', 'All'], ['1', 'VIP (L3 and L4)']], ui.f.vip || '', v => setF('vip', v)),
     pick('Level', 'lvl', [['', 'All'], ...LV.map(l => [l, l])], ui.f.lvl, v => setF('lvl', v)),
     pick('Area', 'area', [['', 'All'], ...REGIONS.map(r => ({g: r, o: [['r:' + r, `All of ${r}`], ...CITIES.filter(c => REGION[c] === r).map(c => ['c:' + c, c])]}))], ui.f.area, v => setF('area', v)),
@@ -5338,5 +5338,6 @@ render=function(){var v=r0.apply(this,arguments);try{nm();}catch(x){}return v;};
 try{document.body.classList.add('side-hidden');}catch(x){}at();})();</script>
 <link rel="stylesheet" href="skin.css">
 <script src="tips.js"></script>
+<script src="plus.js"></script>
 </body>
 </html>
