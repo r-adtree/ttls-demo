@@ -60,7 +60,7 @@ async function render() {
   try { await PAGES[st.page](); }
   catch (e) { m.innerHTML = `<div class="empty"><b>${esc(st.page)} could not load.</b><br>${esc(e.message)}<br>${window.OPS_SAMPLE ? 'This part is not in the sample.' : 'Check that the local server and Postgres are running, then'} <button class="link" data-act="retry">try again</button>.</div>`; }
 }
-function nav(p) { if (!PAGES[p]) p = 'Payout run'; if ($('#dlg').open) $('#dlg').close(); st.page = p; try { history.replaceState(null, '', '#' + encodeURIComponent(p)); } catch (e) {} if (parent !== window) parent.postMessage({ttlsAt: p}, '*'); return render(); }
+function nav(p, keep) { if (!PAGES[p]) p = 'Payout run'; if ($('#dlg').open) $('#dlg').close(); if (!keep) st.bh = ''; st.page = p; try { history.replaceState(null, '', '#' + encodeURIComponent(p)); } catch (e) {} if (parent !== window) parent.postMessage({ttlsAt: p}, '*'); return render(); }
 
 // ------------------------------------------------------------------ VIP payout
 const OWN = {'Accommodation VIP': ['acc'], 'Things to Do VIP': ['ttd'], 'Dining SV VIP': ['dining', 'live'], 'Dining LS VIP': ['dining', 'live']};
@@ -68,38 +68,53 @@ const LINES = ['acc', 'ttd', 'dining', 'live'], LINE_NAME = {acc: 'Accommodation
 const METRIC = {posts: 'Valid posts, all industries', acc: 'Valid posts, Accommodation', dining: 'Valid posts, Dining', ttd: 'Valid posts, Things to Do',
   invalid: 'Invalid posts', live: 'Valid LIVE sessions', sessions: 'LIVE sessions', gmv: 'Redeemed GMV (Rp)', sales: 'Sales GMV (Rp)', orders: 'Orders',
   redeemed_orders: 'Redeemed orders', views: 'Video views', share: 'Share of GMV from own industry (%)', gmv_pct: 'GMV as % of target'};
-const RES = {Met: 'good', 'Not met': 'bad', 'No target': ''};
+const RES = {Met: 'good', 'Not met': 'bad', Rejected: 'bad', 'No target': ''};
+const FX = 16500; // rupiah per US dollar, the fixed rate from dbt_project.yml; money is kept in rupiah and a USD field shows it divided by this
+const LV = l => +String(l || '').replace(/\D/g, '') || 0;
+const money = (idr, ccy) => ccy === 'USD' ? 'US$' + (idr / FX).toLocaleString('en-US', {maximumFractionDigits: 2}) : rp(idr);
 
 // The payout rule. c = SPK contract, a = the month's actual numbers, R = rule set, dec = the saved decision for the month.
-function evalVip(c, a, R, dec, month) {
+function evalVip(c, a, R, dec, month, T, lines = []) {
+  if (T) R = {...R, share_check: T.share_check, share_min: T.share_min, partial: T.near_miss}; // a creator with own terms uses them, others use the payout rules
   const [y, mo] = month.split('-').map(Number), dim = new Date(y, mo, 0).getDate(), mStart = month + '-01', mEnd = month + '-' + dim;
   const posts = a.acc + a.dining + a.ttd, gmv = R.gmv_basis === 'sales' && a.sales != null ? a.sales : a.gmv, gmvMin = +c.gmv_min || 0;
   const val = {...a, posts, gmv_pct: gmvMin ? gmv / gmvMin * 100 : null};
   // a creator whose SPK sets no target stays "No target", whatever extra conditions exist
   const hasTarget = !!(gmvMin || c.t_acc || c.t_dining || c.t_ttd || c.t_posts || c.t_live), checks = [];
-  if (R.check_gmv && gmvMin) checks.push({k: 'gmv', ok: gmv >= gmvMin});
+  if (R.check_gmv && gmvMin) checks.push({k: 'gmv', ok: gmv >= gmvMin * (T ? T.gmv_reach_pct : 100) / 100});
   if (R.check_posts && (c.t_acc || c.t_dining || c.t_ttd || c.t_posts)) checks.push({k: 'posts', ok: a.acc >= c.t_acc && a.dining >= c.t_dining && a.ttd >= c.t_ttd && posts >= c.t_posts});
   if (R.check_live && c.t_live) checks.push({k: 'live', ok: a.live >= c.t_live});
   if (R.share_check === 'required' && gmvMin && a.share != null) checks.push({k: 'share', ok: a.share >= R.share_min});
   if (hasTarget) R.extra.forEach((x, i) => { const v = val[x.metric]; if ((!x.grp || x.grp === c.grp) && v != null) checks.push({k: 'x' + i, ok: x.op === '>=' ? v >= x.value : v <= x.value}); });
-  const auto = !checks.length ? 'No target' : checks.every(k => k.ok) ? 'Met' : 'Not met', result = dec.override || auto;
+  const low = !!(T && T.min_level_fee && LV(c.level) < LV(T.min_level_fee)), no = !checks.length ? 'No target' : checks.every(k => k.ok) ? 'Met' : 'Not met';
+  const auto = T && (low || no === 'Not met') ? 'Rejected' : no;
+  let result = dec.override || auto; if (T && result === 'Not met') result = 'Rejected'; // own terms: a miss is an auto reject
   let due, why;
   if (result === 'Met') { due = +c.fee + (R.met_pay === 'fee' ? 0 : +c.transport); why = 'Every target met: monthly fee' + (R.met_pay === 'fee' ? '' : ' + transport'); }
+  else if (result === 'Rejected') {
+    due = T.reject_pay === 'transport' ? +c.transport : 0;
+    why = 'Auto reject: ' + (low ? `${c.level} is below ${T.min_level_fee}` : 'a target is missed') + ', no salary' + ({transport: ', transport only', nothing: ', nothing paid', hold: ', held for review'})[T.reject_pay];
+    if (!low && R.partial.on && gmvMin && val.gmv_pct >= R.partial.gmv_pct) { due += c.fee * R.partial.fee_pct / 100; why += `; GMV at ${Math.round(val.gmv_pct)}% of target: ${R.partial.fee_pct}% of the fee`; }
+  }
   else {
     const byLevel = R.notmet_levels.includes(c.level), noTarget = R.notmet_no_gmv_target && !gmvMin;
     due = byLevel || noTarget ? +c.transport : 0;
     why = (result === 'No target' ? 'No target set' : 'Target missed') + (byLevel ? `, ${c.level}: transport only` : noTarget ? ', no GMV target: transport only' : `, ${c.level} with a GMV target: nothing`);
     if (result === 'Not met' && R.partial.on && gmvMin && val.gmv_pct >= R.partial.gmv_pct) { due += c.fee * R.partial.fee_pct / 100; why += `; GMV at ${Math.round(val.gmv_pct)}% of target: ${R.partial.fee_pct}% of the fee`; }
   }
+  // extra pay lines (bonus, allowance, other): each says when it is paid
+  const used = lines.filter(l => (l.repeat !== 'once' || l.month === month) && (l.when === 'always' || (l.when === 'met' && result === 'Met') || (l.when === 'rejected' && result === 'Rejected') || (l.when === 'gmv_over' && val.gmv_pct != null && val.gmv_pct >= l.over_pct)));
+  for (const l of used) due += +l.amount;
+  if (used.length) why += '; plus ' + used.map(l => l.label || l.kind).join(', ');
   const flags = [], end = c.contract_end;
-  let hold = !!dec.hold;
+  let hold = !!dec.hold || !!(T && result === 'Rejected' && T.reject_pay === 'hold');
   if (end && end < mStart) { due = 0; why = `Contract ended ${fd(end)}, before this month: nothing`; flags.push('Contract ended ' + fd(end)); }
   else if (end && end < mEnd) {
     flags.push('Contract ends ' + fd(end));
     if (R.ends_in_month === 'prorate') { due = Math.round(due * +end.slice(8) / dim); why += `; paid for ${+end.slice(8)} of ${dim} days`; }
     if (R.ends_in_month === 'hold') hold = true;
   }
-  return {checks: Object.fromEntries(checks.map(k => [k.k, k.ok])), auto, result, due, why, hold, payout: hold ? 0 : due, flags, posts, gmvUsed: gmv, gmvPct: val.gmv_pct};
+  return {checks: Object.fromEntries(checks.map(k => [k.k, k.ok])), auto, result, due, why, hold, payout: hold ? 0 : due, flags, posts, gmvUsed: gmv, gmvPct: val.gmv_pct, low, used};
 }
 
 function vipBuild(R = st.vip.rules, src = st.src) {
@@ -107,6 +122,7 @@ function vipBuild(R = st.vip.rules, src = st.src) {
   for (const r of d.metrics_rows) if (r.month === d.month) (M[r.handle] ||= {})[r.line] = r;
   for (const s of d.sheet) S[s.handle] = s;
   for (const x of d.decisions) D[x.handle] = x;
+  const TM = Object.fromEntries((d.terms || []).map(t => [t.handle, t])), LN = {}; for (const l of d.pay_lines || []) (LN[l.handle] ||= []).push(l);
   return d.contracts.filter(c => c.active).map(c => {
     const L = M[c.handle] || {}, g = (k, f) => +(L[k] || {})[f] || 0, all = f => LINES.reduce((t, k) => t + g(k, f), 0);
     const db = {acc: g('acc', 'valid_posts'), dining: g('dining', 'valid_posts'), ttd: g('ttd', 'valid_posts'), invalid: all('invalid_posts'), live: g('live', 'valid_sessions'),
@@ -114,10 +130,16 @@ function vipBuild(R = st.vip.rules, src = st.src) {
     db.share = db.gmv ? OWN[c.grp].reduce((t, k) => t + g(k, 'redemption'), 0) / db.gmv * 100 : null;
     const sh = S[c.handle], sheet = sh ? {acc: sh.a_acc, dining: sh.a_dining, ttd: sh.a_ttd, invalid: sh.a_invalid, live: sh.a_live, gmv: +sh.a_gmv, sales: null, sessions: null, orders: null, redeemed_orders: null, views: null, share: null} : null;
     const dec = D[c.handle] || {}, r = {c, db, sheet, sh, dec, a: src === 'sheet' && sheet ? sheet : db};
-    Object.assign(r, evalVip(c, r.a, R, dec, d.month));
-    r.diff = !!sh && (r.result !== sh.result || r.payout !== +sh.payout);
+    r.term = TM[c.handle]; Object.assign(r, evalVip(c, r.a, R, dec, d.month, r.term, LN[c.handle]));
+    r.diff = !!sh && ((r.result === 'Rejected' ? 'Not met' : r.result) !== sh.result || r.payout !== +sh.payout);
     return r;
   });
+}
+
+// what has been paid against the month's payout: nothing due, unpaid, partly paid, paid or overpaid
+function payState(h, payout, month = st.month) {
+  const paid = sumOf((st.vip.payments || []).filter(p => p.handle === h && p.month === month), p => p.amount);
+  return {paid, left: Math.max(0, payout - paid), tag: payout <= 0 ? ['Nothing due', ''] : paid <= 0 ? ['Unpaid', 'warn'] : paid + 0.5 < payout ? ['Partly paid', 'warn'] : paid > payout + 0.5 ? ['Overpaid', 'bad'] : ['Paid', 'good']};
 }
 
 async function vipPage() { st.vip = await api('vip?month=' + st.month); st.month = st.vip.month; if (!st.vip.sheet.length) st.src = 'db'; if (st.page === 'VIP payout') vipDraw(); }
@@ -127,14 +149,14 @@ function vipRow(r) {
   const tg = [['ACC', a.acc, c.t_acc], ['Dining', a.dining, c.t_dining], ['TTD', a.ttd, c.t_ttd], ['All', r.posts, c.t_posts]].filter(x => x[2]);
   const posts = tg.length ? tg.map(([n, v, t]) => `<span class="${v >= t ? '' : 'bad'}">${n} ${nf(v)}/${nf(t)}</span>`).join(' · ') : `<span class="muted">${nf(r.posts)} · no target</span>`;
   return `<tr class="row" tabindex="0" data-act="vopen" data-h="${esc(c.handle)}">
-    <td class="who"><b>${esc(c.handle)}</b><span>${esc(c.full_name || '')}${r.flags.length ? ` · <span class="warnc">${esc(r.flags.join(' · '))}</span>` : ''}</span></td>
+    <td class="who"><b>${esc(c.handle)}</b><span>${esc(c.full_name || '')}${r.term ? ' · own terms' : ''}${r.flags.length ? ` · <span class="warnc">${esc(r.flags.join(' · '))}</span>` : ''}</span></td>
     <td>${esc(c.level || '')}</td>
     <td class="who"><b>${rp(r.gmvUsed)}</b>${gmvMin ? `<span>of ${rp(gmvMin)} · ${Math.round(r.gmvPct)}%</span><span class="meter ${r.gmvPct >= 100 ? 'ok' : ''}"><i style="width:${Math.min(100, r.gmvPct)}%"></i></span>` : '<span>no minimum</span>'}</td>
     <td class="w">${posts}${a.invalid ? `<span class="muted small"> · ${nf(a.invalid)} invalid</span>` : ''}</td>
     <td>${c.t_live ? `<span class="${a.live >= c.t_live ? '' : 'bad'}">${nf(a.live)}/${nf(c.t_live)}</span>` : a.live ? `<span class="muted">${nf(a.live)}</span>` : dash}</td>
     <td><span class="tag ${RES[r.result]}">${r.result}</span>${r.dec.override ? '<span class="tag">set by hand</span>' : ''}${r.diff ? `<span class="tag warn" title="Sheet: ${esc(r.sh.result)}, ${rp(r.sh.payout)}">differs from sheet</span>` : ''}</td>
     <td class="n">${rpz(c.fee)}<span class="sub">${+c.transport ? 'transport ' + rp(c.transport) : 'no transport'}</span></td><td class="n">${rpz(r.due)}</td>
-    <td class="n pay"><label class="hold" title="Hold keeps the amount out of the payout"><input type="checkbox" data-on="vhold" data-h="${esc(c.handle)}"${r.hold ? ' checked' : ''}> Hold</label><b>${rpz(r.payout)}</b></td></tr>`;
+    <td class="n pay"><label class="hold" title="Hold keeps the amount out of the payout"><input type="checkbox" data-on="vhold" data-h="${esc(c.handle)}"${r.hold ? ' checked' : ''}> Hold</label><b>${rpz(r.payout)}</b>${(ps => `<span class="sub"><span class="tag ${ps.tag[1]}" title="${esc(ps.paid ? rp(ps.paid) + ' paid, ' + rp(ps.left) + ' left' : 'Nothing paid yet')}">${ps.tag[0]}</span></span>`)(payState(c.handle, r.payout))}</td></tr>`;
 }
 
 function vipDraw() {
@@ -158,12 +180,12 @@ function vipDraw() {
       'Targets and fees come from each creator\u2019s SPK. Actual numbers come from the database: valid posts dated in the month, valid LIVE sessions (2 hours or more) and redeemed GMV, video plus LIVE. Sheet numbers apply the same rules to what was typed in the payout sheet. Open a creator to see every check.')
     + `<div class="sum"><span class="big"><span class="lab">Payout, ${fm(d.month)}</span><b>${rp(pay)}</b></span>
         <span><span class="lab">VIP creators</span><b>${rows.length}</b></span><span><span class="lab">Met every target</span><b>${rows.filter(r => r.result === 'Met').length}</b></span>
-        <span><span class="lab">Due</span><b>${rp(due)}</b></span><span><span class="lab">On hold</span><b>${rp(due - pay)}</b></span>
+        <span><span class="lab">Due</span><b>${rp(due)}</b></span><span><span class="lab">On hold</span><b>${rp(due - pay)}</b></span><span><span class="lab">Paid so far</span><b>${rp(sumOf(rows, r => Math.min(r.payout, payState(r.c.handle, r.payout).paid)))}</b></span>
         ${say.map(s => `<span class="say">${s}</span>`).join('')}</div>
       <div class="tools"><input type="search" data-on="vq" value="${esc(st.vq)}" placeholder="Search creator" aria-label="Search creator">
-        <select data-on="vf" aria-label="Show">${opts([['', 'All results'], ['Met', 'Met'], ['Not met', 'Not met'], ['No target', 'No target'], ['hold', 'On hold'], ...(hasSheet ? [['diff', 'Differs from sheet']] : [])], st.vf)}</select>
+        <select data-on="vf" aria-label="Show">${opts([['', 'All results'], ['Met', 'Met'], ['Not met', 'Not met'], ['Rejected', 'Rejected'], ['No target', 'No target'], ['hold', 'On hold'], ...(hasSheet ? [['diff', 'Differs from sheet']] : [])], st.vf)}</select>
         <span class="sp"></span><button class="btn" data-act="vcsv">Download CSV</button></div>`
-    + (body ? `<div class="tbl"><table><thead><tr><th>Creator</th><th>Level</th><th>Redeemed GMV of minimum</th><th>Valid posts of target</th><th>Valid LIVE of target</th><th>Result</th><th class="n">Monthly fee</th><th class="n">Due</th><th class="n pay">Payout</th></tr></thead><tbody>${body}</tbody></table></div>`
+    + (body ? `<div class="tbl"><table class="vipt"><thead><tr><th>Creator</th><th>Level</th><th>Redeemed GMV of minimum</th><th>Valid posts of target</th><th>Valid LIVE of target</th><th>Result</th><th class="n">Monthly fee</th><th class="n">Due</th><th class="n pay">Payout</th></tr></thead><tbody>${body}</tbody></table></div>`
       : `<div class="tbl"><p class="empty">${rows.length ? 'No creator matches this search or filter. <button class="link" data-act="vclear">Clear it</button>' : 'No VIP contract yet. Use Add creator to enter the first SPK.'}</p></div>`);
 }
 
@@ -200,7 +222,7 @@ function vipOpen(h) {
      <div class="form"><label><span>Hold</span><select id="d-hold">${opts([['', 'No, pay'], ['1', 'Yes, keep out of the payout']], r.dec.hold ? '1' : '')}</select></label>
        <label><span>Result</span><select id="d-over">${opts([['', `Automatic (${r.auto})`], 'Met', 'Not met', 'No target'], r.dec.override || '')}</select></label>
        <label class="wide"><span>Note</span><textarea id="d-note" rows="2">${esc(r.dec.note || '')}</textarea></label></div>
-     <p style="margin:10px 0 0"><button class="btn primary" data-act="dsave" data-h="${esc(h)}">Save decision</button></p>
+     <p style="margin:10px 0 0"><button class="btn primary" data-act="dsave" data-h="${esc(h)}">Save decision</button> <button class="btn" data-act="bopen" data-h="${esc(h)}">Edit terms in the Creator databank</button></p>
      <h3>All metrics from the databank</h3>
      ${mrows.length ? `<div class="tbl"><table><thead><tr><th>Month</th><th>Line</th><th class="n">Posts</th><th class="n">Valid</th><th class="n">Invalid</th><th class="n">Views</th><th class="n">Orders</th><th class="n">Redeemed orders</th><th class="n">Sales</th><th class="n">Redeemed GMV</th><th class="n">LIVE sessions</th><th class="n">Valid sessions</th></tr></thead><tbody>
        ${mrows.map(x => `<tr class="${x.month === d.month ? 'on' : ''}"><td>${fm(x.month)}</td><td>${LINE_NAME[x.line]}</td><td class="n">${nf(x.posts)}</td><td class="n">${nf(x.valid_posts)}</td><td class="n">${nf(x.invalid_posts)}</td><td class="n">${nf(x.views)}</td><td class="n">${nf(x.orders)}</td><td class="n">${nf(x.redeemed_orders)}</td><td class="n">${rp(x.sales)}</td><td class="n">${rp(x.redemption)}</td><td class="n">${nf(x.sessions)}</td><td class="n">${nf(x.valid_sessions)}</td></tr>`).join('')}</tbody></table></div>`
@@ -219,7 +241,7 @@ async function contractSave(h) {
 
 function rulesForm() {
   const R = st.rw, d = st.vip, ck = (id, on, text) => `<label><input type="checkbox" id="${id}"${on ? ' checked' : ''}> ${text}</label>`;
-  return `<p class="note">These rules decide the result and the amount for every VIP creator. The starting rules are the ones written on the November 2026 sheet. Change them, read the preview at the bottom, then save.</p>
+  return `<p class="note">These rules decide the result and the amount for VIP creators who have no terms of their own. A creator with own terms (set in the Creator databank) uses those instead. The starting rules are the ones written on the November 2026 sheet. Change them, read the preview at the bottom, then save.</p>
     <div class="rule"><b>GMV counted as</b><select id="r-basis">${opts([['redemption', 'Redeemed GMV'], ['sales', 'Sales GMV']], R.gmv_basis)}</select></div>
     <div class="rule"><b>Targets that must be met</b>${ck('r-gmv', R.check_gmv, 'GMV minimum')}${ck('r-posts', R.check_posts, 'Post targets')}${ck('r-live', R.check_live, 'LIVE sessions')}</div>
     <div class="rule"><b>Share of GMV from own industry</b><select id="r-share">${opts([['off', 'Not used'], ['info', 'Shown only'], ['required', 'Must reach the minimum']], R.share_check)}</select><label>Minimum <input type="number" id="r-sharemin" min="0" max="100" value="${R.share_min}"> %</label></div>
@@ -233,7 +255,7 @@ function rulesForm() {
 }
 function rulesRead() {
   const on = id => $('#' + id).checked, num = id => +$('#' + id).value || 0;
-  st.rw = {gmv_basis: $('#r-basis').value, check_gmv: on('r-gmv'), check_posts: on('r-posts'), check_live: on('r-live'), share_check: $('#r-share').value, share_min: num('r-sharemin'),
+  st.rw = {defaults: st.vip.rules.defaults || {}, gmv_basis: $('#r-basis').value, check_gmv: on('r-gmv'), check_posts: on('r-posts'), check_live: on('r-live'), share_check: $('#r-share').value, share_min: num('r-sharemin'),
     met_pay: $('#r-met').value, notmet_levels: [...document.querySelectorAll('.r-lv:checked')].map(e => e.value), notmet_no_gmv_target: on('r-nogmv'),
     partial: {on: on('r-part'), gmv_pct: num('r-partgmv'), fee_pct: num('r-partfee')}, ends_in_month: $('#r-end').value,
     extra: [...document.querySelectorAll('.x-row')].map(e => ({metric: $('.x-m', e).value, op: $('.x-o', e).value, value: +$('.x-v', e).value || 0, grp: $('.x-g', e).value}))};
@@ -505,7 +527,7 @@ async function bankPage() {
   const d = st.bank = await api(`databank?month=${st.month}&status=${encodeURIComponent(st.bs)}`); st.month = d.month; st.bpage = 0;
   d.cols.push('activity'); d.I = Object.fromEntries(d.cols.map((c, i) => [c, i]));
   for (const r of d.rows) r.push(activity(r[d.I.last_active], r[d.I.linked], d.data_to));
-  await needMonths(); if (st.page === 'Creator databank') bankDraw();
+  await needMonths(); if (st.page === 'Creator databank') st.bh ? await creatorLoad() : bankDraw();
 }
 const endsSoon = (r, I, to) => r[I.link_ends] && dayGap(to, r[I.link_ends]) <= 30 && dayGap(to, r[I.link_ends]) >= 0;
 function bankRows() {
@@ -524,7 +546,7 @@ function bankDraw() {
     activity: r => `<td><span class="tag ${ACT_TAG[r[I.activity]]}">${r[I.activity]}</span></td>`,
     renewal: r => `<td>${r[I.renewal] ? `<span class="tag ${r[I.renewal] === 'Renewed' ? 'good' : ''}">${esc(r[I.renewal])}</span>` : ''}</td>`, gmv: r => `<td class="n">${rpz(r[I.gmv])}</td>`, bound_cash: r => `<td class="n">${rpz(r[I.bound_cash])}</td>`, first_post: r => `<td>${fd(r[I.first_post])}</td>`};
   const soon = d.rows.filter(r => endsSoon(r, I, T)).length;
-  $('#main').innerHTML = head('Creator databank', `Every creator on the roster, with what they did in ${fm(d.month)}.`,
+  $('#main').innerHTML = head('Creator databank', `Every creator on the roster, with what they did in ${fm(d.month)}. Open one to edit them or turn VIP on.`,
       `${st.months ? monthSel(st.months) : ''}${seg('bs', ['Linked', 'Invited', 'Unlinked'].map(s => [s, `${s} ${nf(d.counts[s] || 0)}`]), st.bs)}`,
       `Activity is counted back from ${fd(T)}, the last day of data: Active = a post or a LIVE in the last 7 days, Quiet = 8 to 13 days, Dormant = 14 days or more, New = linked in the last 14 days with nothing yet. Posts and GMV are for ${fm(d.month)}. First valid post is shown for creators linked since the post history starts, 1 October 2026. Phone numbers and emails are not shown.`)
     + `<div class="sum"><span class="big"><span class="lab">${esc(d.status)} creators</span><b>${nf(d.rows.length)}</b></span>
@@ -537,7 +559,7 @@ function bankDraw() {
         <select data-on="bf" aria-label="Show">${opts([['', 'Everyone'], ['Active', 'Active, last 7 days'], ['Quiet', 'Quiet, 8 to 13 days'], ['Dormant', 'Dormant, 14 days or more'], ['New', 'New, nothing yet'], ['posted', 'Valid post this month'], ['nopost', 'No valid post or LIVE this month'], ['ends', 'Link ends within 30 days'], ['vip', 'VIP contract'], ['cash', 'Has bound cash']], st.bf)}</select>
         <span class="sp"></span><span class="muted">${rows.length ? `${nf(st.bpage * per + 1)} to ${nf(Math.min(rows.length, st.bpage * per + per))} of ${nf(rows.length)}` : ''}</span>
         <button class="btn" data-act="bprev"${st.bpage ? '' : ' disabled'}>Previous</button><button class="btn" data-act="bnext"${st.bpage < pages - 1 ? '' : ' disabled'}>Next</button><button class="btn" data-act="bcsv">Download CSV</button></div>
-      <div class="tbl">${rows.length ? `<table><thead><tr>${BANK_COLS.map(([k, t, num, x]) => `<th class="${num ? 'n' : ''}${x ? ' x' : ''}" aria-sort="${st.bsort === k ? (st.bdir > 0 ? 'ascending' : 'descending') : 'none'}"><button data-act="bsort" data-k="${k}">${t}${st.bsort === k ? (st.bdir > 0 ? ' ▲' : ' ▼') : ''}</button></th>`).join('')}</tr></thead><tbody>
+      <div class="tbl">${rows.length ? `<table class="pin"><thead><tr>${BANK_COLS.map(([k, t, num, x]) => `<th class="${num ? 'n' : ''}${x ? ' x' : ''}" aria-sort="${st.bsort === k ? (st.bdir > 0 ? 'ascending' : 'descending') : 'none'}"><button data-act="bsort" data-k="${k}">${t}${st.bsort === k ? (st.bdir > 0 ? ' ▲' : ' ▼') : ''}</button></th>`).join('')}</tr></thead><tbody>
         ${page.map(r => `<tr class="row" tabindex="0" data-act="bopen" data-h="${esc(r[I.handle])}">${BANK_COLS.map(([k, , num]) => cell[k] ? cell[k](r) : `<td class="${num ? 'n' : ''}">${num ? (r[I[k]] ? nf(r[I[k]]) : dash) : esc(r[I[k]] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table>`
         : `<p class="empty">No ${esc(d.status.toLowerCase())} creator matches this search or filter. <button class="link" data-act="bclear">Clear it</button></p>`}</div>`;
 }
@@ -564,17 +586,6 @@ function bdOpen(id) {
   const r = st.bd.deals.find(x => String(x.id) === String(id)), f = (lab, v) => v ? `<tr><td class="muted">${lab}</td><td class="w">${esc(v)}</td></tr>` : ''; if (!r) return;
   dlg(esc(r.brand), esc([r.industry, r.location].filter(Boolean).join(' · ')), `<div class="tbl"><table><tbody>${f('Stage', r.stage)}${f('Status', r.status)}${f('First contact', fd(r.date))}${f('Visit', fd(r.visit_date))}${f('Runs', r.start_date ? `${fd(r.start_date)} to ${fd(r.end_date)}` : '')}${f('Length', r.duration)}
     ${f('Creators', +r.creators ? nf(r.creators) : '')}${f('Scope of work', r.sow)}${f('Views', +r.views ? nf(r.views) : '')}${f('Click rate', +r.ctr ? r.ctr + '%' : '')}${f('Order rate', +r.cvr ? r.cvr + '%' : '')}${f('Orders', +r.orders ? nf(r.orders) : '')}${f('GMV', +r.gmv ? us(r.gmv) : '')}${f('Last changed', fd(r.updated))}</tbody></table></div>`);
-}
-async function bankOpen(h) {
-  const d = await api('creator/' + encodeURIComponent(h)), p = d.profile || {}, q = d.qc, mv = d.moved, f = (lab, v) => v ? `<tr><td class="muted">${lab}</td><td class="w">${esc(v)}</td></tr>` : '';
-  dlg(esc(h), esc(p.display_name || ''), `${parent !== window ? `<div class="tools"><button class="btn" data-act="prof" data-h="${esc(h)}">Performance profile</button><span class="muted">Numbers, forecast and bio</span></div>` : ''}<div class="tbl"><table><tbody>${f('Level', p.creator_level)}${f('Category', p.category)}${f('Agency', p.agency)}${f('Followers', p.followers && nf(p.followers) + (p.follower_tier ? ` · ${p.follower_tier}` : ''))}${f('Link status', p.link_status)}${f('Linked', fd(p.linked_date))}${f('Link ends', fd(p.unlinked_date))}
-      ${f('City', [p.city, p.province].filter(Boolean).join(', '))}${f('Gender and age', [({'Perempuan': 'Female', 'Laki-Laki': 'Male'})[p.gender] || p.gender, p.age_group].filter(Boolean).join(', '))}${f('Content style', [p.visual_style, p.content_persona].filter(Boolean).join(' · '))}
-      ${f('Bound cash', +p.bound_cash ? rp(p.bound_cash) : '')}${f('Salary', +p.salary ? rp(p.salary) : '')}${f('Scope of work', p.sow)}${f('Requirement', p.requirement)}${f('Benefit', p.additional_benefit_detail)}${f('Notes', p.notes)}
-      ${f('Content review (QC)', q && +q.reviewed ? `${nf(q.reviewed)} of ${nf(q.posts)} posts reviewed · average score ${q.score} of 15 · ${nf(q.good)} Very Good or Good, ${nf(q.weak)} Fair or Poor · last review ${fd(q.last_review)}` : '')}
-      ${f('Posts that changed owner', mv && (+mv.moved_in || +mv.moved_out) ? `${nf(mv.moved_in)} moved to this creator, ${nf(mv.moved_out)} moved away` : '')}</tbody></table></div>
-    <h3>Month by month</h3>${d.months.length ? `<div class="tbl"><table><thead><tr><th>Month</th><th>Line</th><th class="n">Valid posts</th><th class="n">Invalid posts</th><th class="n">Views</th><th class="n">Orders</th><th class="n">Sales</th><th class="n">Redeemed GMV</th><th class="n">Valid LIVE</th></tr></thead><tbody>
-      ${d.months.map(x => `<tr><td>${fm(x.month)}</td><td>${LINE_NAME[x.line]}</td><td class="n">${nf(x.valid_posts)}</td><td class="n">${nf(x.invalid_posts)}</td><td class="n">${nf(x.views)}</td><td class="n">${nf(x.orders)}</td><td class="n">${rp(x.sales)}</td><td class="n">${rp(x.redemption)}</td><td class="n">${nf(x.valid_sessions)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="note">No post, sale or LIVE session in the database since 1 October 2026.</p>'}
-    ${d.levels.length ? `<h3>Level changes</h3><ul class="plain">${d.levels.map(l => `<li>${fd(l.report_date)}: ${esc(l.previous_level || 'none')} to ${esc(l.new_level || '')}</li>`).join('')}</ul>` : ''}`);
 }
 
 // ------------------------------------------------------------------ New active rate
@@ -610,7 +621,7 @@ function dealDraw() {
         <span><span class="lab">Active in ${fm(d.month)}</span><b>${nf(active.length)}</b></span><span><span class="lab">Redeemed GMV, ${fm(d.month)}</span><b>${rp(sumOf(d.rows, r => r.gmv))}</b></span>
         ${anySalary ? `<span><span class="lab">Salary a month</span><b>${rp(sumOf(d.rows, r => r.salary))}</b></span>` : '<span class="say">No salary is recorded in the roster yet, so only bound cash is listed.</span>'}</div>
       <div class="tools"><input type="search" data-on="dq" value="${esc(st.dq)}" placeholder="Search creator or agency" aria-label="Search creator or agency" style="width:240px"><span class="sp"></span><button class="btn" data-act="dcsv">Download CSV</button></div>
-      <div class="tbl">${rows.length ? `<table><thead><tr><th>Creator</th><th class="x">Level</th><th>Agency</th><th>Link status</th><th class="x">Linked</th><th>Link ends</th><th class="n">Bound cash</th>${anySalary ? '<th class="n">Salary</th>' : ''}<th class="n">Valid posts</th><th class="n">Valid LIVE</th><th class="n">Redeemed GMV</th></tr></thead><tbody>
+      <div class="tbl">${rows.length ? `<table class="pin"><thead><tr><th>Creator</th><th class="x">Level</th><th>Agency</th><th>Link status</th><th class="x">Linked</th><th>Link ends</th><th class="n">Bound cash</th>${anySalary ? '<th class="n">Salary</th>' : ''}<th class="n">Valid posts</th><th class="n">Valid LIVE</th><th class="n">Redeemed GMV</th></tr></thead><tbody>
         ${rows.map(r => `<tr class="row" tabindex="0" data-act="bopen" data-h="${esc(r.handle)}"><td class="who"><b>${esc(r.handle)}</b><span>${esc(r.name || '')}</span></td><td>${esc(r.level || '')}</td><td>${esc(r.agency || '')}</td><td><span class="tag ${r.status === 'Linked' ? 'good' : ''}">${esc(r.status || '')}</span></td><td>${fd(r.linked)}</td><td>${fd(r.link_ends)}</td><td class="n"><b>${rpz(r.bound_cash)}</b></td>${anySalary ? `<td class="n">${rpz(r.salary)}</td>` : ''}<td class="n">${r.valid_posts ? nf(r.valid_posts) : dash}</td><td class="n">${r.live_valid ? nf(r.live_valid) : dash}</td><td class="n">${rpz(r.gmv)}</td></tr>`).join('')}</tbody></table>`
         : `<p class="empty">${d.rows.length ? 'No creator matches this search.' : 'No bound cash or salary is recorded in the roster.'}</p>`}</div>`;
 }
@@ -705,7 +716,7 @@ function logDraw() {
   const q = st.lq, rows = st.log.filter(r => !q || r.area === q), areas = [...new Set(st.log.map(r => r.area))];
   const detail = o => o ? Object.entries(o).filter(([k, v]) => k !== 'id' && v != null && v !== '' && typeof v !== 'object').map(([k, v]) => `${k}: ${typeof v === 'number' && Math.abs(v) >= 1000 ? nf(v) : v === true ? 'yes' : v === false ? 'no' : v}`).join(' · ') : '';
   $('#main').innerHTML = head('Activity log', 'Every change saved in this app, newest first.', areas.length > 1 ? seg('lq', [['', 'All'], ...areas.map(a => [a, a])], q) : '',
-      'One line per save: VIP contracts, decisions and payout rules, frozen payout runs, and leaderboard set-up. The app has no login yet, so the log cannot say who made a change. Changes made before 15 December 2026 are not in the log.')
+      'One line per save: VIP contracts, terms and payments, decisions and payout rules, frozen payout runs, creator details, and leaderboard set-up. The app has no login yet, so the log cannot say who made a change. Changes made before 15 December 2026 are not in the log.')
     + `<div class="tbl">${rows.length ? `<table><thead><tr><th>When</th><th>Area</th><th>Change</th><th>On</th><th>Details</th></tr></thead><tbody>
         ${rows.map(r => `<tr><td>${fd(r.at)} ${esc(String(r.at).slice(11, 16))}</td><td>${esc(r.area)}</td><td><b>${esc(r.action)}</b></td><td class="w">${esc(r.target || '')}</td><td class="w muted">${esc(detail(r.detail))}</td></tr>`).join('')}</tbody></table>`
         : '<p class="empty">No change saved yet. Saving a VIP contract, a decision, payout rules, a payout run or a leaderboard program adds a line here.</p>'}</div>`;
@@ -729,6 +740,10 @@ const MAP = [
   ['Targets and KPI policies', 'dbt_ttls/seeds/*.csv', 'TTLS, level, LIVE and CA targets for November and December 2026.'],
   ['Programs, rules, periods, standings, winners, prizes', 'leaderboard.activations, activation_rules, activation_periods, activation_leaderboard', 'Standings are read as they are. A prize is final once its period is frozen. ' + (window.OPS_SAMPLE ? LB_SAVED : 'Set-up changes stay in the local copy.')],
   ['VIP contracts (SPK)', 'ops.vip_contract', 'Loaded once from the November 2026 payout sheet, tab VIP Creator. Edited in this app from then on.'],
+  ['Creator details you edit', 'ops.creator_edit', 'One row per creator and field. It sits on top of the roster, which is never changed. Reset removes it.'],
+  ['VIP terms per creator', 'ops.vip_term', 'GMV share and reach, level for salary, what happens on a reject, near miss, currency, payment parts. Min posts and LIVE stay in ops.vip_contract.'],
+  ['VIP pay lines', 'ops.vip_pay_line', 'Bonus, allowance and other lines, each with when it is paid.'],
+  ['VIP payments', 'ops.vip_payment', 'Each transfer made against a month. Unpaid, partly paid and paid are counted from these.'],
   ['VIP actual numbers, databank metrics', 'ops.creator_month', 'One row per creator, month and line. Written by build/build_core.py.'],
   ['US dollars', 'fixed rate', 'One fixed rupiah rate per dollar, set in dbt_project.yml.'],
 ];
@@ -805,8 +820,8 @@ const ACT = {
   vadd: () => dlg('Add a VIP creator', 'a new SPK contract', contractForm({}), '<span class="sp">Use the TikTok username, as on the roster.</span><button class="btn primary" data-act="csave">Save contract</button>'),
   csave: t => contractSave(t.dataset.h),
   dsave: async t => { await api('vip/decision', {body: {month: st.month, handle: t.dataset.h, hold: !!$('#d-hold').value, override: $('#d-over').value, note: $('#d-note').value}}); $('#dlg').close(); toast('Decision saved'); await vipPage(); },
-  vcsv: () => csv(`vip-payout-${st.month}.csv`, ['Group', 'Username', 'Full name', 'Level', 'Contract end', 'GMV minimum', 'GMV actual', 'Valid posts ACC', 'Dining', 'TTD', 'Invalid', 'LIVE valid', 'Result', 'Monthly fee', 'Transport', 'Due', 'Hold', 'Payout', 'Why'],
-    vipBuild().map(r => [r.c.grp, r.c.handle, r.c.full_name || '', r.c.level || '', r.c.contract_end || '', +r.c.gmv_min || '', Math.round(r.gmvUsed), r.a.acc, r.a.dining, r.a.ttd, r.a.invalid, r.a.live, r.result, +r.c.fee, +r.c.transport, r.due, r.hold ? 'Yes' : 'No', r.payout, r.why])),
+  vcsv: () => csv(`vip-payout-${st.month}.csv`, ['Group', 'Username', 'Full name', 'Level', 'Contract end', 'GMV minimum', 'GMV actual', 'Valid posts ACC', 'Dining', 'TTD', 'Invalid', 'LIVE valid', 'Result', 'Monthly fee', 'Transport', 'Due', 'Hold', 'Payout', 'Why', 'Paid', 'Left to pay', 'Payment'],
+    vipBuild().map(r => [r.c.grp, r.c.handle, r.c.full_name || '', r.c.level || '', r.c.contract_end || '', +r.c.gmv_min || '', Math.round(r.gmvUsed), r.a.acc, r.a.dining, r.a.ttd, r.a.invalid, r.a.live, r.result, +r.c.fee, +r.c.transport, r.due, r.hold ? 'Yes' : 'No', r.payout, r.why, ...(s => [s.paid, s.left, s.tag[0]])(payState(r.c.handle, r.payout))])),
   radd: () => { rulesRead(); st.rw.extra.push({metric: 'posts', op: '>=', value: 0, grp: ''}); rulesOpen(true); },
   rdel: t => { rulesRead(); st.rw.extra.splice(+t.dataset.i, 1); rulesOpen(true); },
   rreset: () => { st.rw = structuredClone(st.vip.default_rules); rulesOpen(true); },

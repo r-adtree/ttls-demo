@@ -62,8 +62,9 @@ a{color:var(--blue-ink)}
 .btn.danger{color:var(--bad)}
 .btn:disabled{opacity:.5;cursor:default}
 .link{color:var(--blue-ink);font-weight:600}
+.ph .link{display:inline-block;padding:2px 0}
 .link:hover{text-decoration:underline}
-select,input[type=text],input[type=number],input[type=date],input[type=search],textarea{height:36px;padding:0 11px;border-radius:var(--r-md);border:1px solid var(--line2);background:var(--panel);min-width:0}
+select,input[type=text],input[type=number],input[type=date],input[type=month],input[type=search],textarea{height:36px;padding:0 11px;border-radius:var(--r-md);border:1px solid var(--line2);background:var(--panel);min-width:0}
 select:focus-visible,input:focus-visible,textarea:focus-visible{outline:0;border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-tint)}
 textarea{height:auto;padding:8px 10px;width:100%;resize:vertical}
 input[type=checkbox]{width:16px;height:16px;accent-color:var(--blue);vertical-align:-3px}
@@ -95,6 +96,14 @@ tr.grp td{background:var(--panel2);font-weight:650;font-size:12.5px}
 tr.off td{color:var(--faint)}
 .sub{display:block;color:var(--muted);font-size:12px;font-weight:400}
 /* the amount to pay stays in view when a wide table scrolls sideways */
+/* wide record tables: tighter columns, and the creator stays in view while the rest scrolls. Not on a phone, where rows are cards. */
+@media (min-width:701px){
+.pin th,.pin td{padding-left:8px;padding-right:8px}.pin td:nth-child(3){white-space:normal;max-width:150px}
+.pin th:first-child,.pin td:first-child{position:sticky;left:0;background:var(--panel);box-shadow:inset -1px 0 0 var(--line)}.pin th:first-child{z-index:2}.pin td:first-child{z-index:1}
+.pin tbody tr:hover > td:first-child{background:var(--hover)}
+.vipt th,.vipt td{padding-left:8px;padding-right:8px}.vipt th{white-space:normal}.vipt th:nth-child(5){min-width:86px}.vipt td.who:first-child{white-space:normal;max-width:180px}.vipt td.w{min-width:110px}
+.vipt td:nth-child(6){white-space:normal;max-width:130px;padding-right:14px}.vipt td:nth-child(6) .tag{display:flex;width:fit-content;margin:0 0 3px}.vipt td:nth-child(6) .tag:last-child{margin-bottom:0}}
+.pay .sub{margin-top:2px}
 .pay{position:sticky;right:0;background:var(--panel);box-shadow:inset 1px 0 0 var(--line)}
 th.pay{z-index:2;background:var(--panel2);box-shadow:inset 1px 0 0 var(--line),inset 0 -1px 0 var(--line)}
 tr.grp td.pay{background:var(--panel2)}
@@ -147,8 +156,18 @@ dialog::backdrop{background:var(--scrim)}
 .form input,.form select{width:100%}
 .rule{display:flex;gap:8px 10px;flex-wrap:wrap;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
 .rule:last-of-type{border-bottom:0}
+.mny{display:inline-flex;gap:4px;min-width:0}
+.mny input.mn[type=number]{width:130px}.mny select.mc{width:68px;flex:none}
+.form .mny{display:flex}.form .mny input.mn[type=number]{flex:1;width:auto}
+.form label:has(.mny),.form label.s2{grid-column:span 2}
+.form.al{align-items:end}.form label>span .tag{height:17px;font-size:11px;margin-left:4px}
 .rule > b{flex:0 0 200px;font-weight:600}
-.rule label{display:inline-flex;align-items:center;gap:6px}
+.ph.cr h1{overflow-wrap:anywhere}
+@media (max-width:820px){.ph.cr h1{position:static;width:auto;height:auto;overflow:visible;clip-path:none;white-space:normal;font-size:20px;margin-top:2px}.ph.cr > div:first-child > p{display:block}
+  .ctabs .seg button{flex:1 1 auto;padding:0 8px;font-size:14px}}
+@media (max-width:360px){.ctabs .seg button{padding:0 4px;font-size:13px}}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}.acts .btn{max-width:100%;white-space:normal;height:auto;min-height:36px;text-align:left}
+.rule label{display:inline-flex;align-items:center;gap:6px;min-height:24px}
 .rule input[type=number]{width:84px}
 /* leaderboard set-up: one block per question, optional parts open when ticked */
 .fs{border:1px solid var(--line);border-radius:var(--r-lg);padding:14px 16px;margin:0 0 12px;min-width:0}
@@ -196,7 +215,8 @@ dialog::backdrop{background:var(--scrim)}
   .seg{display:flex;max-width:100%;overflow-x:auto}
   .seg button{height:40px;flex:1 0 auto;font-size:15px;white-space:nowrap}
   .how summary{padding:11px 0}
-  .link{display:inline-block;padding:7px 2px}
+  .link,.ph .link{display:inline-block;padding:10px 2px}
+  .acts .btn{min-height:44px}
   table.cut tbody tr:nth-child(n+41){display:none}
   .showall{width:100%;margin-top:4px}
   .sum{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:16px;align-items:start}
@@ -224,6 +244,7 @@ dialog::backdrop{background:var(--scrim)}
   table.cards tr.grp{display:flex;justify-content:space-between;gap:12px;background:none;border:0;padding:10px 2px 0;margin-bottom:6px}
   table.cards tr.grp td{font-size:13px}
   table.cards tr.grp td:not(:first-child):not(.pay){display:none}
+  table.cards tr.grp td.pay{flex:none;white-space:nowrap}
   table.cards .pay{position:static;box-shadow:none}
   table.cards .hold{display:inline-flex;align-items:center;gap:8px;margin:4px 0 6px;font-size:14px;min-height:32px}
   table.cards .hold + b{display:block}
@@ -250,6 +271,7 @@ dialog::backdrop{background:var(--scrim)}
 <dialog id="dlg" aria-labelledby="dlg-t"></dialog>
 <script src="data/sample-api.js"></script>
 <script src="ops.js"></script>
+<script src="ops-creator.js"></script>
 <script src="tips.js"></script>
 </body>
 </html>

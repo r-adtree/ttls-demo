@@ -4,6 +4,20 @@
 (function () {
   // [label test, what it means, how it is counted, source]. First match wins, so the specific ones come first.
   var RULES = [
+    // the top of a record and its Best for tab (plus.js, part 5)
+    [/^gmv on record$/, 'Redeemed GMV over every day in the data.', 'Video plus LIVE, all dates. The columns are GMV by week', 'ttgo.video_content, ttgo.live_content'],
+    [/^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec) forecast$/, 'Where this month’s GMV is heading.', 'Month so far plus the recent pace for the days left. The tick marks the level’s benchmark', 'Month-end forecast against the level benchmarks'],
+    [/^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec) gmv$/, 'Redeemed GMV of the month.', 'Sum of the month’s days. The tick marks the level’s benchmark', 'ttgo.video_content, ttgo.live_content'],
+    [/^strongest day$/, 'The weekday that brings the most GMV.', 'GMV summed by weekday since the creator was linked', 'Worked out in the page'],
+    [/^(multi-merchant|mostly one|one-merchant)( seller| merchant)?$|^seller type$/, 'How many merchants the creator’s GMV comes from.', 'One-merchant = one merchant. Mostly one = the biggest brings 80% or more. Multi-merchant = several, none brings 80%. Every sale on record counts', 'Worked out in the page'],
+    [/^best for$/, 'The merchant categories that bring most of the creator’s GMV.', 'GMV in the category ÷ all GMV on record. In lists a second category is named from 20%', 'Worked out in the page'],
+    [/^merchant category$/, 'The merchant’s kind, such as coffee and tea or hotels.', 'Read from the merchant’s name by keyword rules. No rule fits = Other', 'Worked out in the page'],
+    [/^category rank$/, 'Place among all creators with GMV in the category.', 'Creators ranked by GMV on record in the category', 'Worked out in the page'],
+    [/^top merchant$/, 'The merchant with the most GMV in the category.', 'This creator’s merchants ranked by GMV', 'Worked out in the page'],
+    [/^(gmv|merchants) in category$/, 'The creator’s sales in this category, all dates.', 'Redeemed GMV, or the count of merchants sold, in the category', 'Worked out in the page'],
+    [/^sold by$/, 'Creators with redeemed GMV here, all dates.', 'The bar: the three biggest sellers, the rest in grey', 'Worked out in the page'],
+    [/^seller mix$/, 'How much of the GMV comes from each seller type.', 'Dark = multi-merchant sellers, mid = mostly one, light = one-merchant', 'Worked out in the page'],
+    [/^in its category$/, 'Place among the places or brands of the same category.', 'Ranked by GMV on record. The bar is how far up the list it sits', 'Worked out in the page'],
     // the creator list and the merchant list (plus.js, part 6), and their tabs
     [/^status$/, 'Where the creator stands in the dates picked.', 'First that fits: not linked, hit benchmark, sold, active with no sale, dormant (nothing for 14 days or more), quiet', 'Worked out in the page'],
     [/^by day$/, 'GMV day by day in the dates picked.', 'One point a day, on the row’s own scale', 'Worked out in the page'],
@@ -163,6 +177,8 @@
     [/transport/, 'Transport allowance in the SPK.', 'Paid with the fee. When targets are not met, still paid to Lv.3, Lv.4 and creators without a GMV target', 'ops.vip_contract.transport'],
     [/on hold|^hold\b/, 'Amounts kept out of this payout until someone releases them.', 'Sum of Due for creators marked Hold', 'ops.vip_decision.hold'],
     [/^due\b/, 'What the contract says the creator earned this month, before holds.', 'From the payout rules: fee and transport by result', 'ops.vip_contract, ops.vip_rules'],
+    [/^paid( so far)?$/, 'Payments recorded against the month.', 'Sum of the payments entered on each creator’s Payments tab', 'ops.vip_payment'],
+    [/left to pay/, 'What is still owed for the month.', 'Payout minus the payments recorded', 'ops.vip_payment'],
     [/payout|to pay|paid/, 'What is paid for the month.', 'Due, minus amounts on hold', 'ops.vip_contract, ops.vip_decision, leaderboard.activation_leaderboard'],
     [/bound cash/, 'Amount agreed when the creator linked to the agency.', 'Roster value', 'master_pool.creator_deal.bound_cash'],
     [/salary/, 'Monthly amount agreed with the creator.', 'Roster value', 'master_pool.creator_deal.salary'],

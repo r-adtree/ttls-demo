@@ -1,6 +1,6 @@
 // AdtreeGO One: additions to the analysis pages. Loaded after each page's own script, so everything defined there can be used here.
 // 1. forecast ranges set from back-tests  2. Whole funnel  3. Team home  4. forecast by line, accuracy and what-if
-// 5. a bio for each creator, merchant and LIVE brand  6. the creator list and the merchant list, each with a Combined / Video / LIVE switch.
+// 5. the record of each creator, merchant and LIVE brand: who it is, four facts on record and the rest in groups  6. the creator list and the merchant list, each with a Combined / Video / LIVE switch.
 // Numbers come from the same stats() the Summary page uses, so they reconcile.
 (function () {
   const inFrame = parent !== window, up = m => { try { if (inFrame) parent.postMessage(m, '*'); } catch {} };
@@ -272,64 +272,188 @@
     body.splice(at < 0 ? body.length : at + 1, 0, ...fcCards(P).map((n, i) => i ? n : row(n))); return body; };
     window.OPS_TOT = b => lineSeries(b).tot; } // the page's own total reads this, so its forecast is the one Summary and Team home show
 
-  // ================= 5. bio: who this is, in words and facts, from the numbers on record =================
-  const WDN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  // ================= 5. the record: who this is, at a glance =================
+  // The top of a record is a name line and a few tiles, each one figure with a small picture. A fact is shown once: what a tile shows is not
+  // said again as a chip, a sentence or a row, and the top bar names the record only after the name block has scrolled away.
+  // The roster's other fields sit in one row that opens (About); everything by date is further down, under the record's own dates.
+  const WDN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], PST = ['Hit benchmark', 'Sold', 'Posted, no sale', 'LIVE, no sale', 'Dormant 14+ days', 'No LIVE 14+ days', 'Quiet'];
   const since = d => d ? dLab(d) : `before ${dLab(0)}`, listOf = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a.at(-1) : a[0] || '';
-  const bioBox = (text, facts2, acts) => h('div', {class: 'px-bio'}, h('div', {}, h('p', {}, text), acts && acts.length ? h('div', {class: 'px-bio-a'}, acts) : null), props(facts2.filter(f => f && f[1] != null && f[1] !== '')));
-  function creatorBio(i) {
-    const c = D.creators[i], P = period(), A = anyLvl(() => stats(0, LAST))[i], s = stats(P.a, P.b)[i], R = c.R || {}, lvl = c.hist.at(-1)[1], g = A.gmv, live = !!c.L, type = ui.f.type || '', onV = type !== 'LIVE', onL = live && type !== 'Video'; // the format filter: facts of the other format are left out
-    const pl = anyLvl(() => [...vpairs(0, LAST, s2 => s2.c.i === i), ...(live ? lpairs(0, LAST, s2 => s2.c.i === i) : [])]).sort((a, b) => b.gr - a.gr), top = pl[0] && pl[0].gr > 0 ? pl[0] : null;
-    let best = -1, bv = 0; for (let d = 0; d <= LAST; d++) { const v = gmvDay(c, d); if (v > bv) { bv = v; best = d; } }
+  const tone = p => p >= 1 ? '--growth' : p >= 0.7 ? '--base' : '--ops';
+  // a tile: label, figure, an optional tag, a picture, one short line
+  const tile = (l, v, pic, cap, dot) => h('div', {class: 'bx-s'}, h('span', {class: 'l'}, dot ? h('i', {class: 'bx-dot', style: `background:var(${dot})`}) : null, l), v == null ? null : h('b', {class: 'v'}, v), pic || null, cap ? h('small', {}, cap) : null);
+  const unit = (n, one) => [N(n), h('small', {}, ` ${n === 1 ? one : one + 's'}`)];
+  const bar1 = (p, c) => h('i', {class: 'bx-m', style: `--c:var(${c})`}, h('u', {style: `width:${Math.round(Math.max(0, Math.min(1, p)) * 100)}%`}));
+  // one whole on one bar: [name, value, colour]; and the same names as a legend line
+  const parts = ps => { const t = sum(ps, p => p[1]) || 1; return h('span', {class: 'bx-pt', role: 'img', 'aria-label': ps.map(p => `${p[0]} ${pct(p[1], t)}%`).join(', ')}, ps.filter(p => p[1] > 0).map(([n, v, c]) => h('i', {title: `${n}: ${pct(v, t)}%`, style: `flex:${v / t} 1 0;background:${c}`}))); };
+  const dots = ps => h('span', {class: 'bx-lg'}, ps.map(([n, c]) => h('span', {}, h('i', {style: `background:${c}`}), n)));
+  // how much the biggest three take: darkest first, everything else as one grey part
+  const RAMP = ['var(--s1)', 'color-mix(in srgb,var(--s1) 62%,var(--panel2))', 'color-mix(in srgb,var(--s1) 36%,var(--panel2))', 'var(--line2)'];
+  const conc = L => { const t = L.slice(0, 3).map(([n, v], j) => [n, v, RAMP[j]]), rest = sum(L.slice(3), x => x[1]); return rest > 0 ? [...t, [`${N(L.length - 3)} others`, rest, RAMP[3]]] : t; };
+  // GMV by week over the last full weeks, one column a week; layers = [[GMV of a day, colour]] from the bottom up
+  const WKS = Math.min(16, Math.ceil((LAST + 1) / 7)), byWeek = WKS * 7 >= LAST + 1 ? `By week since ${dLab(0)}` : `By week, last ${WKS} weeks`;
+  const weekCols = layers => { const wk = Array.from({length: WKS}, (_, k) => { const b = LAST - 7 * (WKS - 1 - k), a = Math.max(0, b - 6); return {a, b, v: layers.map(([f]) => { let t = 0; for (let d = a; d <= b; d++) t += f(d) || 0; return t; })}; }), mx = Math.max(1, ...wk.map(x => sum(x.v, v => v)));
+    return h('div', {class: 'bx-wk', role: 'img', 'aria-label': `GMV ${byWeek[0].toLowerCase() + byWeek.slice(1)}`}, wk.map(x => h('span', {title: `${rangeLab(x.a, x.b)}: ${Rp(sum(x.v, v => v))}`}, layers.map(([, c], j) => x.v[j] > 0 ? h('i', {style: `height:${Math.max(2, Math.round(x.v[j] / mx * 34))}px;background:${c}`}) : null).reverse()))); };
+  // who it is: initials, the name, one line of facts with a sign each, and the chips
+  const idBlock = (name, sub, meta, chips) => h('div', {class: 'bx-id'}, h('span', {class: 'bx-av', 'aria-hidden': 'true'}, name.replace('@', '').slice(0, 2).toUpperCase()),
+    h('div', {}, h('div', {class: 'bx-n'}, name, sub ? h('small', {}, sub) : null), h('div', {class: 'bx-meta'}, meta.filter(m => m && m[1]).map(([ic, t]) => h('span', {}, shIc(ic, 14), t))), chips || null));
+  // the row under the tiles: the roster's other fields, closed until asked for, and the record's actions
+  const aboutRow = (rows, acts) => { rows = rows.filter(r => r && r[1]); return rows.length || acts ? h('div', {class: 'bx-ft'}, rows.length ? h('details', {class: 'bx-ab'}, h('summary', {}, 'About'), h('dl', {}, rows.map(([l, v]) => h('div', {}, h('dt', {}, l), h('dd', {}, v))))) : null, acts || null) : null; };
+  const bioBox = (id, tiles, foot) => h('div', {class: 'bx'}, id || null, h('div', {class: 'bx-st'}, tiles.filter(Boolean)), foot || null);
+  // ---------- seller type and best-for categories ----------
+  // The database gives a place its industry and nothing finer, so the category is read from the name: the first rule that fits wins.
+  // shortcut: keyword rules, about a third of dining and things-to-do names stay in "Other"; swap for a category column once the roster has one.
+  // fit-rules:start (build/check_fit.mjs runs these lines on their own)
+  const BR = {}; // chain names are left out of the sample
+  const CATS = { // [category, plain words, key of its chain names]. A category can have a second, weaker rule further down: names and plain words that say it first, loose words last
+    Dining: [
+      ['Ice cream and drinks', 'gelato|eskrim|ice cream|yogurt|yoghurt', 'ice'],
+      ['Bakery and cakes', 'bakery|bakeri|bakeshop|patisserie|roti|bread|donat|donut|donuts|cake|cakes|kue|martabak|pastry|croissant|pancake|waffle|cookies|cookie|brownies|bolu|lapis|terang bulan|crepes|churros|cheesecake|toast|soes|baked|butter|lumer|gulung|klepon|loaf|cokelat|coklat|chocolate', 'bake'],
+      ['Coffee and tea', 'coffee|coffe|kopi|kofie|cafe|kafe|caffe|warkop|kopitiam|roastery|brew|barista|latte|espresso|tea|teh|esteh|matcha', 'coffee'],
+      ['Ice cream and drinks', 'ice|cream|es|sundae|bingsu|boba|bubble|jus|juice|smoothies|smoothie|drink|drinks|minuman|susu|milk|milkshake|dawet|cendol|cincau|durian|buah|fruit|rujak|puding|pudding|dessert|sweet|manis|mochi|sour', 'ice2'],
+      ['Noodles and meatballs', 'bakso|baso|mie|mi|bakmi|noodle|noodles|seblak|soto|kwetiau|pangsit|cuanki|siomay|batagor|ramen|udon|pentol|laksa|pho|yamin', 'noodle'],
+      ['East Asian food', 'sushi|japanese|jepang|korean|korea|bbq|shabu|yakiniku|gyu|tteokbokki|dimsum|dim sum|chinese|hainan|mala|hotpot|suki|bento|takoyaki|okonomiyaki|teppanyaki|katsu|donburi|izakaya|kimbap|bibimbap|wonton|peking|canton|hong|taiwan|thai|vietnam|chang|cai|chadol|ryokan', 'asian'],
+      ['Chicken and fast food', 'ayam|chicken|chick|geprek|geprekin|fried|burger|pizza|kebab|fries|hotdog|sandwich|wings|nugget|crispy|taco|shawarma|kentang|sosis|corndog|pasta|spaghetti', 'fast'],
+      ['Grill and seafood', 'steak|seafood|grill|grilled|iga|ribs|kepiting|crab|udang|lobster|ikan|fish|cumi|kerang|bakaran|barbeque|barbecue|wagyu|sirloin|chops', 'grill'],
+      ['Snacks and street food', 'cimol|cilok|cireng|basreng|makaroni|snack|snacks|kripik|keripik|jajanan|jajan|gorengan|risol|risoles|lumpia|sempol|cemilan|camilan|popcorn|tahu|tempe|pisang'],
+      ['Indonesian food', 'nasi|sego|kebuli|sate|satay|bebek|padang|pempek|warung|waroeng|warteg|sambal|sambel|bakar|goreng|rempah|khas|dapur|penyet|penyetan|rawon|gudeg|pecel|lalapan|sunda|betawi|jawa|manado|minang|aceh|bali|lombok|gado|rendang|sop|sup|tongseng|gulai|lesehan|rumah makan|rm|pawon|kedai|masakan|angkringan|ketoprak|nasgor|liwet|kuliner|nusantara|pondok|saung|pak|bu|mbok|mbah|cak|mas|haji|ibu|bang|kang', 'indo']],
+    'Things To Do': [
+      ['Beauty and wellness', 'clinic|klinik|reflexology|refleksi|massage|pijat|spa|skin|skincare|salon|barber|barbershop|nail|nails|beauty|kecantikan|gym|fitness|yoga|pilates|aesthetic|estetika|dental|facial|lash|brow|hair|wellness|sauna|derma|laser|slimming|treatment|therapy|terapi|bekam', 'beauty'],
+      ['Kids play and arcades', 'playground|playhouse|games|game|kids|kid|kidz|kiddy|kiddie|play|trampoline|trampolin|bounce|arcade|playland|playpark|softplay|bermain|toys|wonderland|circus|carnival|balloon', 'kids'],
+      ['Parks and attractions', 'waterpark|water park|waterboom|waterworld|water|zoo|safari|aquarium|oceanarium|museum|snow', 'park'],
+      ['Entertainment and sports', 'cinema|bioskop|karaoke|studio|bowling|billiard|biliar|photo|foto|selfie|photobooth|escape|vr|virtual|concert|konser|festival|show|dance|kecak|amphitheater|theater|theatre|club|golf|futsal|badminton|padel|tennis|sport|sports|arena|stadium|soccer|panahan|archery|paintball|lasertag|karting|gokart|kart|drift|workshop|class|kelas|kursus|pottery|art', 'fun'],
+      ['Nature and tours', 'beach|pantai|gunung|mount|mountain|waterfall|curug|air terjun|island|pulau|nusa|gili|tour|tours|trip|snorkeling|snorkel|diving|dive|surf|surfing|rafting|camping|camp|hiking|trekking|sunrise|sunset|bromo|danau|lake|telaga|situ|goa|cave|bukit|hill|kawah|crater|hutan|forest|pinus|river|sungai|cruise|boat|yacht|savana|geopark|mangrove|travel|paragliding|paralayang|swing|sawah|tebing|cliff|teluk|bay|lagoon|jetski|watersport|parasailing|uluwatu|kintamani|komodo'],
+      ['Parks and attractions', 'park|taman|wisata|adventure|world|land|theme|jungle|kebun|binatang|wahana|rekreasi|agrowisata|farm|garden|floating market|kampung|village|desa|outbound|flying fox|atv|offroad|jeep|skating|aquatic|kolam|renang|swimming|pool|temple|candi|pura|keraton|kraton|palace|istana|monumen|monument|tower|bridge|jembatan|market|pasar|planetarium|gallery|galeri|heritage|kota tua|tugu|benteng|fort|sky|skywalk|gondola|kingdom', 'park2']],
+    Accommodation: [ // budget chains go before the plain word "hotel", which many of their names carry
+      ['Glamping and cabins', 'glamping|glamp|cabin|cabins|camp|camping|tent|tenda|treehouse|capsule|kapsul|container|dome|lodge', 'glamp'],
+      ['Budget stays', 'townhouse|homestay|guest house|guesthouse|kost|kos|hostel|penginapan|wisma|losmen|syariah|backpacker|dormitory|dorm|coliving', 'budget'],
+      ['Villas and resorts', 'villa|villas|vila|resort|resorts|cove|cottage|cottages|bungalow|bungalows|retreat|sanctuary|estate|hideaway|beach club'],
+      ['Hotels', 'hotel|hotels|inn', 'hotel'],
+      ['Apartments', 'apartment|apartments|apartemen|residence|residences|suites|suite|condotel|condo|studio|tower|serviced', 'apart'],
+      ['Hotels', 'grand|royal|boutique|convention|plaza|premiere|haven|bed', 'hotel2'],
+      ['Budget stays', 'pondok|living|stay|home|house|rumah|casa|kamar|room|rooms|griya|graha|mess|pavilion|paviliun|guest']]};
+  for (const L of Object.values(CATS)) for (const r of L) r[1] = new RegExp(` (${[r[1], BR[r[2]]].filter(Boolean).join('|')}) `);
+  const catOf = (name, ind) => { const n = ' ' + String(name).toLowerCase().replace(/[^a-z0-9&]+/g, ' ').trim() + ' ', r = (CATS[ind] || []).find(x => x[1].test(n)); return r ? r[0] : 'Other ' + indL(ind).toLowerCase(); };
+  const sellerType = (n, top) => !n ? 'none' : n === 1 ? 'one' : top >= 0.8 ? 'mostly' : 'multi'; // n = merchants with redeemed GMV, top = the biggest one's share of it
+  // fit-rules:end
+  const STYPE = {multi: ['Multi-merchant seller', '--base'], mostly: ['Mostly one merchant', '--ops'], one: ['One-merchant seller', '--ops'], none: ['No sale yet', '--muted']}, sty = t => STYPE[t][0].replace(' seller', '');
+  const PSEUDO = /^(Other places \(|No product sold$)/, catName = k => k.cat.startsWith('Other ') ? indL(k.ind) : k.cat; // an "Other" bucket goes by its industry; the two list entries that are not merchants are left out
+  const lc = s => /^(East Asian|Indonesian|Things to Do)/.test(s) ? s : s[0].toLowerCase() + s.slice(1);
+  // Everything each creator sold, by merchant, on the source days (e.o, rooms0): the filters and the format switch do not change who a creator is.
+  // A place's share of a creator's video GMV is the real one (build_core.py sets the link weight from redeemed GMV); a LIVE session's GMV is split by its brands' sales.
+  let FIT = null;
+  function fitAll() {
+    if (FIT) return FIT;
+    const all = a => { let t = 0; if (a && a !== Z) for (let d = 0; d <= LAST; d++) t += a[d] || 0; return t; };
+    const mcat = D.merchants.map(m => catOf(m.name, m.ind)), bcat = D.brands.map(b => catOf(b.name, 'Dining')), C = D.creators.map(c => ({c, rows: []})), lm = new Map();
+    for (const c of D.creators) for (const e of c.E) { const gr = all(e.o.gr); if (!(gr > 0)) continue;
+      for (const [mi, w] of e.links0) { const m = D.merchants[mi]; C[c.i].rows.push({live: false, mi, name: m.name, ind: m.ind, cat: mcat[mi], city: m.city, promoted: !!m.promoted, gr: gr * w, n: 0, pseudo: PSEUDO.test(m.name)}); } }
+    for (const r of D.rooms0 || D.rooms) for (const [bi, sh] of r.bl) { const k = r.c * 1e5 + bi; let x = lm.get(k);
+      if (!x) { const b = D.brands[bi]; lm.set(k, x = {live: true, mi: bi, name: b.name, ind: 'Dining', cat: bcat[bi], city: '', promoted: !!b.promoted, gr: 0, n: 0, pseudo: PSEUDO.test(b.name)}); C[r.c].rows.push(x); }
+      x.gr += r.gr * sh; x.n++; }
+    const rank = new Map(), byM = new Map(), mrank = new Map(), brank = new Map();
+    for (const x of C) { const sold = x.rows.filter(r => !r.pseudo && r.gr > 0).sort((a, b) => b.gr - a.gr), g = sum(sold, r => r.gr), by = new Map();
+      for (const r of sold) { let k = by.get(r.cat); if (!k) by.set(r.cat, k = {cat: r.cat, ind: r.ind, gr: 0, lgr: 0, n: 0, top: r}); k.gr += r.gr; k.n++; if (r.live) k.lgr += r.gr; // sold is biggest first, so k.top is the category's biggest merchant
+        const mk = (r.live ? 'b' : 'm') + r.mi; let L = byM.get(mk); if (!L) byM.set(mk, L = []); L.push({ci: x.c.i, gr: r.gr}); }
+      const cats = [...by.values()].sort((a, b) => b.gr - a.gr), ts = sold.length ? sold[0].gr / g : 0;
+      Object.assign(x, {sold, g, n: sold.length, ts, cats, type: sellerType(sold.length, ts), best: cats.filter((k, j) => !j || (j === 1 && k.gr / g >= 0.2))});
+      for (const k of cats) { let L = rank.get(k.cat); if (!L) rank.set(k.cat, L = []); L.push({ci: x.c.i, gr: k.gr, n: k.n}); } }
+    for (const L of rank.values()) { L.sort((a, b) => b.gr - a.gr); L.forEach((r, j) => { r.rank = j + 1; }); }
+    for (const [k, L] of byM) { const live = k[0] === 'b', i = +k.slice(1), M = live ? brank : mrank, cat = live ? bcat[i] : mcat[i]; let R = M.get(cat); if (!R) M.set(cat, R = []); R.push({i, gr: sum(L, r => r.gr)}); }
+    for (const M of [mrank, brank]) for (const R of M.values()) R.sort((a, b) => b.gr - a.gr);
+    return FIT = {C, rank, byM, mrank, brank, mcat, bcat};
+  }
+  // the creator's fit in two tiles: how many merchants and how much the biggest take; the categories most of the GMV is in
+  const SH = {multi: 'Multi-merchant', mostly: 'Mostly one', one: 'One-merchant'}; // seller type on a tile: short, so the label keeps to one line on a phone
+  const fitTiles = x => !x.n ? [] : [tile(SH[x.type], unit(x.n, 'merchant'), parts(conc(x.sold.map(r => [r.name, r.gr]))), x.n > 1 ? `Top: ${x.sold[0].name} ${pct(x.sold[0].gr, x.g)}%` : x.sold[0].name, STYPE[x.type][1]),
+    tile('Best for', null, h('div', {class: 'bx-bf'}, x.cats.slice(0, 3).map(k => h('div', {title: `${k.cat}: ${Rp(k.gr)}`}, h('span', {}, catName(k)), h('b', {}, pct(k.gr, x.g) + '%'), bar1(k.gr / x.g, '--s1')))))];
+  const fxSec = (title, sub, ...kids) => { const e = sec(title, sub ? h('p', {class: 'rx-sub'}, sub) : null, ...kids); e.dataset.fix = 'Best for'; return e; };
+  const wideBars = (items, o) => h('div', {class: 'fx-bars'}, hbars(items, {fmt: Rp, share: true, ...o}));
+  // The Best for tab of a creator's record: the categories behind the Best for tile, and where the places are (the page's own record asks for
+  // these sections: rxExtra). The merchants themselves are listed once, in the record's Sales tab.
+  window.rxExtra = i => { const F = fitAll(), x = F.C[i], c = x.c; if (!x.n) return [];
+    const mx = Math.max(1, ...x.cats.map(k => k.gr)), pl = x.sold.filter(r => !r.live), pg = sum(pl, r => r.gr), cm = new Map(); for (const r of pl) { const k = r.city && r.city !== 'Unknown' ? r.city : 'City not on record'; cm.set(k, (cm.get(k) || 0) + r.gr); }
+    const cs = [...cm].sort((a, b) => b[1] - a[1]), home = c.city && c.city !== 'Unknown' ? c.city : '';
+    const B = fxSec('Best categories', 'Every sale on record; no filter changes it. A category is read from the merchant’s name.', h('div', {class: 'lx fx-t'}, table([
+      {k: 'name', label: 'Merchant category', render: r => h('div', {class: 'fx-cat'}, h('b', {}, r.name), h('small', {}, r.ind))}, {k: 'gr', label: 'GMV', num: true, render: r => gCell(r.gr, mx)}, {k: 'sh', label: 'Share', num: true, fmt: v => Math.round(v) + '%'},
+      {k: 'n', label: 'Merchants', num: true, fmt: N}, {k: 'top', label: 'Top merchant', cls: 'fx-tm'}, {k: 'rk', label: 'Category rank', num: true, render: r => [`No. ${N(r.rk)}`, h('small', {class: 'lx-sub'}, `of ${N(r.of)}`)]}],
+      x.cats.map(k => { const L = F.rank.get(k.cat), me = L.find(r => r.ci === i); return {name: k.cat, ind: indL(k.ind), gr: k.gr, sh: k.gr / x.g * 100, n: k.n, top: k.top.name, rk: me.rank, of: L.length, xgr: toCur(k.gr), xsh: Math.round(k.gr / x.g * 100)}; }),
+      {pageSize: 8, search: false, sortKey: 'gr', stack: ['top', 'n'], xcols: [X('name', 'Category'), X('ind', 'Industry'), X('xgr', `GMV (${CUR()})`), X('xsh', 'Share %'), X('n', 'Merchants'), X('top', 'Top merchant'), X('rk', 'Rank'), X('of', 'Creators in category')]})));
+    B.classList.add('rx-full');
+    const W = pg > 0 ? fxSec('Where the places are', home ? `${pct(cm.get(home) || 0, pg)}% of video GMV is in ${home}, the creator’s own city.` : 'Video GMV by the city of the place.', wideBars([...cs.slice(0, 5).map(([label, value]) => ({label: label + (label === home ? ' · home' : ''), value})), ...(cs.length > 5 ? [{label: `${N(cs.length - 5)} other cities`, value: sum(cs.slice(5), r => r[1]), c: '--muted'}] : [])])) : null;
+    return [B, W].filter(Boolean); };
+  rxExtra.fit = fitAll; // for the data check and the console
+  // A place or a LIVE brand: who sells it by type and where it stands in its category (two tiles), and who else sells that category (a table).
+  const placeTiles = (live, i) => { const F = fitAll(), L = (F.byM.get((live ? 'b' : 'm') + i) || []).slice().sort((a, b) => b.gr - a.gr), g = sum(L, r => r.gr), cat = live ? F.bcat[i] : F.mcat[i], R = (live ? F.brank : F.mrank).get(cat) || [], pos = R.findIndex(r => r.i === i); if (!L.length) return [];
+    const by = {multi: [0, 0], mostly: [0, 0], one: [0, 0]}; for (const r of L) { const t = by[F.C[r.ci].type]; t[0]++; t[1] += r.gr; }
+    const T3 = ['multi', 'mostly', 'one'], lead = T3.reduce((a, b) => by[b][1] > by[a][1] ? b : a);
+    return [tile('Sold by', unit(L.length, 'creator'), parts(conc(L.map(r => [D.creators[r.ci].handle, r.gr]))), L.length > 1 ? `Top: ${D.creators[L[0].ci].handle} ${pct(L[0].gr, g)}%` : D.creators[L[0].ci].handle),
+      tile('Seller mix', pct(by[lead][1], g) + '%', parts(T3.map((t, j) => [SH[t], by[t][1], RAMP[j]])), `from ${{multi: 'multi-merchant', mostly: 'mostly-one', one: 'one-merchant'}[lead]} sellers`),
+      pos >= 0 ? tile('In its category', [`No. ${N(pos + 1)}`, h('small', {}, ` of ${N(R.length)}`)], bar1(R.length > 1 ? 1 - pos / (R.length - 1) : 1, '--s1'), `${(p => p >= 10 ? Math.round(p) : p >= 0.1 ? p.toFixed(1) : 'under 0.1')(share(R[pos].gr, sum(R, r => r.gr)) * 100)}% of category GMV`) : null]; };
+  const placeMore = (live, i) => { const F = fitAll(), me = (live ? D.brands : D.merchants)[i], b = $('#drawer .rec-b'); if (!b || PSEUDO.test(me.name)) return;
+    const cat = live ? F.bcat[i] : F.mcat[i], have = new Set((F.byM.get((live ? 'b' : 'm') + i) || []).map(r => r.ci)), more = (F.rank.get(cat) || []).filter(r => !have.has(r.ci) && D.creators[r.ci].bound && (!live || D.creators[r.ci].L)).slice(0, 5), mx = Math.max(1, ...more.map(r => r.gr)); if (!more.length) return;
+    const card = sec('More creators for this category', h('p', {class: 'rx-sub'}, `The biggest ${lc(cat)} sellers, linked now, who have not sold this ${live ? 'brand. LIVE creators only.' : 'place.'}`), h('div', {class: 'lx fx-t fx-more'}, table([
+      {k: 'name', label: 'Creator', render: r => h('div', {class: 'who'}, avatar(r.name), h('div', {}, h('span', {class: 'lx-nm'}, h('span', {class: 'lx-n', title: r.name}, r.name), levelChip(r.lvl)), h('small', {}, r.about)))},
+      {k: 'gr', label: 'GMV in category', num: true, render: r => gCell(r.gr, mx)}, {k: 'n', label: 'Merchants in category', num: true, fmt: N}, {k: 'rank', label: 'Category rank', num: true, fmt: v => 'No. ' + N(v)},
+      {k: 'st', label: 'Seller type', render: r => chip(r.st, r.sc, false)}],
+      more.map(r => { const c = D.creators[r.ci], y = F.C[r.ci]; return {name: c.handle, lvl: c.hist.at(-1)[1], about: [indL(c.ind), c.city && c.city !== 'Unknown' ? c.city : ''].filter(Boolean).join(' · '), gr: r.gr, n: r.n, rank: r.rank, st: SH[y.type], sc: STYPE[y.type][1], _open: () => openCreator(c.i)}; }),
+      {pageSize: 5, search: false, sortKey: 'gr', stack: ['n']})));
+    const lv = [...b.children].find(e => (e.querySelector(':scope > h4') || {}).textContent === 'By creator level'); if (lv) lv.after(card); else b.append(card); };
+  // chips: the pop-up passes its chips and gets the name block on top; a page that already names the record passes nothing
+  function creatorBio(i, chips) {
+    const c = D.creators[i], P = period(), fx = fitAll().C[i], A = anyLvl(() => stats(0, LAST))[i], R = c.R || {}, lvl = c.hist.at(-1)[1], g = A.gmv, live = !!c.L, type = ui.f.type || '';
     const y = new Float64Array(P.m.s + P.m.n); for (let d = 0; d <= P.b; d++) y[d] = gmvDay(c, d);
-    const fc = P.b < P.m.s + P.m.n - 1 ? fcSeries(y, P.b, P.m.s, P.m.n) : null, B0 = BENCH[lvl], days = LAST - c.join + 1, moves = c.hist.length - 1, weeks = Math.max(1, days / 7);
+    const fc = P.b < P.m.s + P.m.n - 1 ? fcSeries(y, P.b, P.m.s, P.m.n) : null, B0 = BENCH[lvl]; let mg = 0; for (let d = P.m.s; d <= P.b; d++) mg += y[d]; // the month so far, for a month that has ended
+    // the month against the level's benchmark: a bar to the forecast, a line over it for the likely range, a tick at the benchmark
+    const out = fc ? fc.mu : mg, top = Math.max(out, B0 || 0, 1) * 1.04, at = v => +Math.max(0, Math.min(100, v / top * 100)).toFixed(1), r = B0 > 0 ? out / B0 : 0;
+    const bullet = h('div', {class: 'bx-bl', role: 'img', 'aria-label': `${fc ? `Forecast ${Rp(fc.mu)}, likely ${Rp(fc.lo)} to ${Rp(fc.hi)}` : `Month ${Rp(mg)}`}${B0 > 0 ? `. ${lvl} benchmark ${Rp(B0)}` : ''}`},
+      h('i', {class: 'm', style: `width:${at(out)}%;background:var(${B0 > 0 ? tone(r) : '--base'})`}),
+      B0 > 0 ? h('i', {class: 't', title: `${lvl} benchmark: ${Rp(B0)}`, style: `left:${at(B0)}%`}) : null);
     const wd = new Float64Array(7); for (let d = Math.max(0, c.join); d <= LAST; d++) wd[wday(d)] += gmvDay(c, d);
-    const bw = g > 0 ? wd.indexOf(Math.max(...wd)) : -1, when = d => d < 0 ? 'None in the data' : dLab(d) + (P.b > d ? ` · ${N(P.b - d)} d before ${dLab(P.b)}` : ' · the last day in the data');
-    const text = [`${c.handle}${c.name && c.name.toLowerCase() !== c.handle.slice(1).toLowerCase() ? ` (${c.name})` : ''} is an ${lvl} ${indL(c.ind)} creator${c.city && c.city !== 'Unknown' ? ` in ${c.city}` : ''}, ${c.bound ? 'linked' : 'not linked now, first linked'} ${since(c.join)}.`,
-      c.fol ? ` ${N(c.fol)} followers${R.tier ? ` (${R.tier})` : ''}.` : '', !live ? ' Sells on video only.' : type ? ` Sells on video and LIVE; these numbers are ${type === 'LIVE' ? 'LIVE' : 'video'} only.` : ` Sells on video and LIVE, ${pct(A.lgr, g)}% of GMV from LIVE.`,
-      g > 0 ? ` Since ${dLab(Math.max(0, c.join))}: ${Rp(g)} redeemed GMV from ${[onV && `${N(A.np)} ${A.np === 1 ? 'post' : 'posts'}`, onL && `${N(A.ses)} LIVE sessions`].filter(Boolean).join(' and ')}.` : ' No redeemed sale in the data yet.',
-      top ? ` ${pct(top.gr, g)}% of it comes from ${top.mn}.` : '', A.np > 0 ? ` Posts about ${xn1(A.np / weeks)} times a week${bw >= 0 ? `, and ${WDN[bw]} is the strongest day` : ''}.` : '', fc ? ` ${P.m.label} is forecast at ${Rp(fc.mu)}, ${bx(fc.mu / B0)} of the ${lvl} benchmark.` : ''].join('');
-    return bioBox(text, [['Name', c.name || '-'], ['Level', moves ? `${lvl} · ${c.hist.map(x => x[1]).join(' to ')}` : `${lvl} · no change on record`], ['Industry', listOf((c.inds || [c.ind]).map(indL))], ['Where', [c.city, REGION[c.city]].filter(x => x && x !== 'Unknown').join(' · ') || '-'],
-      ['Followers', c.fol ? `${N(c.fol)}${R.tier ? ' · ' + R.tier : ''}` : '-'], R.gender || R.age ? ['Profile', [R.gender, R.age].filter(Boolean).join(' · ')] : null, R.style || R.persona ? ['Content style', [R.style, R.persona].filter(Boolean).join(' · ')] : null, R.ag ? ['Agency', R.ag] : null,
-      ['Link', `${c.status || (c.bound ? 'Linked' : 'Not linked')} · ${since(c.join)}`], ['Deal', [c.boundCash && 'Bound cash', c.salary && 'Salary'].filter(Boolean).join(' · ') || 'None on record'], ['In the data', `${N(days)} days · ${N(cnt(Array.from({length: LAST + 1}, (_, d) => d), d => gmvDay(c, d) > 0))} with a redeemed sale`],
-      best >= 0 ? ['Best day', `${dLab(best)} · ${Rp(bv)}`] : null, top ? ['Top merchant', `${top.mn} · ${pct(top.gr, g)}%`] : null, ['Merchants sold', N(pl.filter(r => r.gr > 0).length)], onV && c.cq && c.cq.dur ? ['Video quality', `${c.cq.dur} s average · ${c.cq.comp.toFixed(1)}% watched to the end`] : null,
-      ['Rhythm', onV ? `${xn1(A.np / weeks)} posts a week${onL ? ` · ${xn1(A.ses / weeks)} LIVE sessions` : ''}` : `${xn1(A.ses / weeks)} LIVE sessions a week`], bw >= 0 ? ['Best weekday', `${WDN[bw]} · ${pct(wd[bw], g)}% of GMV`] : null,
-      A.np > 0 ? ['GMV per post', Rp(share(A.gr, A.np))] : null, live && A.ses > 0 ? ['GMV per LIVE session', Rp(share(A.lgr, A.ses))] : null,
-      fc ? [`${P.m.k} forecast`, `${Rp(fc.mu)} · ${Rp(fc.lo)} to ${Rp(fc.hi)}`] : null, onV ? ['Last new post', when(s.last)] : null, onL ? ['Last LIVE', when(s.lastL)] : null],
-      [h('button', {type: 'button', class: 'btn sm', onclick: () => goTo('data-hub', 'Creator databank', {bank: c.handle.slice(1)})}, 'Roster record')]);
+    const wt = wd.reduce((a, b) => a + b, 0), bw = wt > 0 ? wd.indexOf(Math.max(...wd)) : -1;
+    // GMV by weekday: seven bars from Monday, the strongest in full colour
+    const days = bw < 0 ? null : h('div', {class: 'bx-wd', role: 'img', 'aria-label': `GMV by weekday. ${WDN[bw]} is the strongest.`}, [1, 2, 3, 4, 5, 6, 0].map(k => h('span', {class: k === bw ? 'on' : '', title: `${WDN[k]}: ${pct(wd[k], wt)}% of GMV`}, h('i', {style: `height:${Math.max(2, Math.round(wd[k] / wd[bw] * 30))}px`}), WDN[k][0])));
+    const city = c.city && c.city !== 'Unknown' ? c.city : '', nm = c.name && c.name.toLowerCase() !== c.handle.slice(1).toLowerCase() ? c.name : '', tier = (String(R.tier || '').match(/\(([^)]+)\)/) || [])[1];
+    // the chips the pop-up made, less the one a tile now shows (LIVE is in the GMV tile), plus the deal
+    const tags = chips === undefined ? null : (box => { const k = [...box.children], lab = k.some(e => CLN.includes(e.textContent.trim())); // the 30-day label (Star, Slipping ...) says more than the period's status, so with a label the status goes
+      k.forEach(e => { const t = e.textContent.trim(); if (t === 'Does LIVE' || (lab && PST.includes(t))) e.remove(); }); box.append(...[c.salary && 'Salary', c.boundCash && 'Bound cash'].filter(Boolean).map(t => chip(t, '--muted', false))); return box; })(chips || h('div', {class: 'chips'}));
+    return bioBox(chips === undefined ? null : idBlock(c.handle, nm, [['pin', city], c.fol ? ['people', `${N(c.fol)} followers${tier ? ' · ' + tier : ''}`] : null], tags),
+      [tile('GMV on record', Rp(g), weekCols([[d => c.V.gr[d], 'var(--fmt-video)'], [d => c.L ? c.L.lgr[d] : 0, 'var(--fmt-live)']]), !(g > 0) ? 'No redeemed sale yet' : live && !type ? dots([[`Video ${pct(A.gr, g)}%`, 'var(--fmt-video)'], [`LIVE ${pct(A.lgr, g)}%`, 'var(--fmt-live)']]) : type ? `${type} only` : 'Video only'),
+        tile(fc ? `${P.m.k} forecast` : `${P.m.k} GMV`, Rp(out), bullet, B0 > 0 ? (r >= 2 ? `${r >= 10 ? Math.round(r) : r.toFixed(1)}× ${lvl} benchmark` : `${Math.round(r * 100)}% of ${lvl} benchmark`) : fc ? `likely ${Rp(fc.lo)} to ${Rp(fc.hi)}` : 'The month is complete'),
+        bw >= 0 ? tile('Strongest day', [h('span', {class: 'bx-w1'}, WDN[bw]), h('span', {class: 'bx-w3'}, WDN[bw].slice(0, 3))], days, `${pct(wd[bw], wt)}% of GMV`) : null, ...fitTiles(fx)],
+      aboutRow([[c.bound ? 'Linked' : 'First linked', since(c.join)], ['Agency', R.ag], ['Gender, age', [R.gender, R.age].filter(Boolean).join(' · ')], ['Style', [R.style, R.persona].filter(Boolean).join(' · ')], ['Sells in', listOf((c.inds || [c.ind]).map(indL))], c.hist.length > 1 ? ['Levels', c.hist.map(x => x[1]).join(' to ')] : null],
+        h('button', {type: 'button', class: 'btn sm', onclick: () => goTo('data-hub', 'Creator databank', {bank: c.handle.slice(1)})}, 'Roster record')));
   }
-  function merchantBio(i) {
-    const m = D.merchants[i], P = period(), A = anyLvl(() => mstats(0, LAST))[i], x = mstats(P.a, P.b)[i], pr = anyLvl(() => vpairs(0, LAST, (s2, m2) => m2.i === i)).sort((a, b) => b.gr - a.gr), top = pr[0] && pr[0].gr > 0 ? pr[0] : null;
-    const prod = vprods(m, A.gr, A.od).sort((a, b) => b.gr - a.gr)[0], lv = LV.filter(l => A.byL[l] > 0).sort((a, b) => A.byL[b] - A.byL[a])[0], sd = []; (m.sd || []).forEach((v, d) => { if (v && d <= LAST) sd.push(d); }); // m.sd: one flag per day, 1 = sold that day
-    const text = [`${m.name} is ${/^[AEIOU]/.test(indL(m.ind)) ? 'an' : 'a'} ${indL(m.ind)} place${m.city && m.city !== 'Unknown' ? ` in ${m.city}` : ''}.`, m.promoted ? ' It is on the TikTok direction list.' : ' It is not on the TikTok direction list.',
-      A.gr > 0 ? ` Since ${dLab(0)}: ${Rp(A.gr)} redeemed GMV from ${N(A.np)} new posts, sold by ${N(pr.filter(r => r.gr > 0).length)} creators.` : ` Creators in this view have no redeemed sale here since ${dLab(0)}.`, top ? ` ${top.h} brings ${pct(top.gr, A.gr)}% of it.` : '', lv ? ` Most GMV comes from ${lv} creators.` : ''].join('');
-    return bioBox(text, [['Industry', indL(m.ind)], ['Where', [m.city, REGION[m.city]].filter(v => v && v !== 'Unknown').join(' · ') || '-'], ['Direction list', m.promoted ? 'Promoted' : 'Not on it'], m.x27 ? ['Top 27', 'Yes'] : null,
-      ['Days the place sold', `${N(sd.length)} of ${N(LAST + 1)}, any creator`], sd.length ? ['First and last sale', `${dLab(sd[0])} · ${dLab(sd.at(-1))}`] : null, ['Creators who sold it', N(pr.filter(r => r.gr > 0).length)], ['Creators active now', N(x.act)],
-      top ? ['Top creator', `${top.h} · ${pct(top.gr, A.gr)}%`] : null, prod && prod.gr > 0 ? ['Best seller', `${prod.name} · ${pct(prod.gr, A.gr)}%`] : null, A.np > 0 ? ['New posts, all dates', `${N(A.np)} · ${Rp(share(A.gr, A.np))} a post`] : null, A.vw > 0 ? ['Views to orders', `${xp2(share(A.ck, A.vw))} click · ${xp2(share(A.od, A.ck))} of clicks order`] : null,
-      (m.products || []).length ? ['Products on sale', N(m.products.length)] : null, ['Orders, all dates', N(A.od)], A.od ? ['Order value', Rp(share(A.gs, A.od))] : null]);
+  function merchantBio(i, chips) {
+    const m = D.merchants[i], cat = fitAll().mcat[i], A = anyLvl(() => mstats(0, LAST))[i], city = m.city && m.city !== 'Unknown' ? m.city : '', where = [city, REGION[m.city]].filter(v => v && v !== 'Unknown').join(' · '), lk = MLINK[i] || [];
+    if (chips) [...chips.children].forEach(e => { if (e.textContent === 'On the 27 list') e.remove(); }); // the pop-up says Top 27 twice
+    return bioBox(chips === undefined ? null : idBlock(m.name, '', [['store', indL(m.ind)], cat.startsWith('Other ') ? null : ['tag', cat], ['pin', where]], chips),
+      [tile('GMV on record', Rp(A.gr), weekCols([[d => sum(lk, ([c, w]) => (c.E.find(e => e.cls.k === m.cls) || c).V.gr[d] * w), 'var(--fmt-video)']]), byWeek), ...(PSEUDO.test(m.name) ? [] : placeTiles(false, i))]);
   }
-  function brandBio(i) {
-    const br = D.brands[i], P = period(), A = anyLvl(() => bstats(0, LAST))[i], x = bstats(P.a, P.b)[i], pr = anyLvl(() => lpairs(0, LAST, (s2, b2) => b2.i === i)).sort((a, b) => b.gr - a.gr), top = pr[0] && pr[0].gr > 0 ? pr[0] : null, bp = [...(A.prod || [])].sort((a, b) => b.gr - a.gr)[0];
-    // the last entry is not a brand: build_core.py puts the LIVE sessions without a product row there
-    if (br.name === 'No product sold') return bioBox(`This is not a brand. It groups the LIVE sessions with no product on record, so their sessions and GMV are still counted. Since ${dLab(0)}: ${Rp(A.gr)} redeemed GMV from ${N(A.ses)} sessions by ${N(A.crs.size)} creators.`,
-      [['Sessions, all dates', `${N(A.ses)} · ${N(A.val)} valid`], ['Creators', N(A.crs.size)], ['Creators in these dates', N(x.crs.size)], top ? ['Top creator', `${top.h} · ${pct(top.gr, A.gr)}%`] : null, ['Orders, all dates', N(A.od)]]);
-    const text = [`${br.name} is a Dining brand sold on LIVE.`, br.promoted ? ' It is on the TikTok direction list.' : ' It is not on the TikTok direction list.', A.gr > 0 ? ` Since ${dLab(0)}: ${Rp(A.gr)} redeemed GMV from ${N(A.ses)} sessions by ${N(A.crs.size)} creators.` : ` No redeemed sale since ${dLab(0)}.`, top ? ` ${top.h} brings ${pct(top.gr, A.gr)}% of it.` : ''].join('');
-    return bioBox(text, [['Direction list', br.promoted ? 'Promoted' : 'Not on it'], ['Sessions, all dates', `${N(A.ses)} · ${N(A.val)} valid`], ['Creators who sold it', N(A.crs.size)], ['Creators in these dates', N(x.crs.size)], top ? ['Top creator', `${top.h} · ${pct(top.gr, A.gr)}%`] : null,
-      bp && bp.gr > 0 ? ['Best seller', `${bp.p.name} · ${pct(bp.gr, A.gr)}%`] : null, A.val > 0 ? ['GMV per valid session', Rp(share(A.gr, A.val))] : null, ['Orders, all dates', N(A.od)], A.od ? ['Order value', Rp(share(A.gs, A.od))] : null]);
+  function brandBio(i, chips) {
+    const br = D.brands[i], cat = fitAll().bcat[i], A = anyLvl(() => bstats(0, LAST))[i], none = br.name === 'No product sold', day = new Float64Array(LAST + 1); // the last entry is not a brand: build_core.py puts the LIVE sessions without a product row there
+    for (const r of D.rooms) { const y = r.d <= LAST && r.bl.find(z => z[0] === i); if (y) day[r.d] += r.gr * y[1]; }
+    return bioBox(chips === undefined ? null : idBlock(br.name, '', [['live', none ? 'Not a brand: LIVE sessions with no product on record' : 'Dining LIVE brand'], none || cat.startsWith('Other ') ? null : ['tag', cat]], chips),
+      [tile('GMV on record', Rp(A.gr), weekCols([[d => day[d], 'var(--fmt-live)']]), byWeek),
+        tile('Valid sessions', [N(A.val), h('small', {}, ` of ${N(A.ses)}`)], bar1(share(A.val, A.ses), '--base'), A.val > 0 ? `${Rp(share(A.gr, A.val))} a valid session` : 'None valid yet'), ...(none ? [] : placeTiles(true, i))]);
   }
-  // the quick-view drawers get the bio on top, and a foot that says where the numbers come from
-  const intoDrawer = (bio, extra) => { const d = $('#drawer'), b = d && d.querySelector('.rec-b'), f = d && d.querySelector('.rec-f'); if (!b) return;
-    try { b.prepend(sec('Bio', bio())); } catch (e) { console.warn('bio', e); }
-    if (f) { const t = f.querySelector('span'); if (t) t.textContent = t.textContent.replace(/ · sample (creator|place|brand)$/, SAMPLE ? ' · sample data' : ' · local copy of the database'); if (extra) f.append(...extra); } };
+  // The pop-up opens with the profile card. The name and the chips move there from the top bar, which keeps Back and the format switch
+  // and shows the name again once the card has scrolled away. The foot says where the numbers come from.
+  const intoDrawer = (bio, extra) => { const d = $('#drawer'), hd = d && d.querySelector('.rec-h'), b = d && d.querySelector('.rec-b'), f = d && d.querySelector('.rec-f'); if (!b) return;
+    try { const card = h('div', {class: 'bx-card rx-full'}, bio(hd.querySelector('.chips'))), id = card.querySelector('.bx-id'); b.prepend(card); hd.querySelectorAll('.ava, .muted.small').forEach(e => e.remove()); hd.classList.add('bx-bar');
+      if (d._bx) d._bx.disconnect(); if (id && window.IntersectionObserver) (d._bx = new IntersectionObserver(([e]) => hd.classList.toggle('bx-up', !e.isIntersecting), {root: b})).observe(id); } catch (e) { console.warn('bio', e); }
+    if (f) { const t = f.querySelector('span'); if (t) t.textContent = SAMPLE ? 'Sample data' : 'Local copy of the database'; if (extra) f.append(...extra); } };
   const oc = openCreator, om = openMerchant, ob = openBrand;
   // the chart and the level split sit side by side (the split used to end the pop-up alone, beside an empty half)
   const pairUp = () => { const k = [...$('#drawer .rec-b').children], t = x => (x.querySelector(':scope > h4') || {}).textContent || '', day = k.find(x => /^GMV by day/.test(t(x))), lv = k.find(x => t(x) === 'By creator level'); if (day && lv) day.after(lv); };
+  // the six numbers of the dates picked get the card and the title they have on a creator's record
+  const glance = () => { const g = $('#drawer .rec-b > .grid'), P = period(); if (!g) return; const c = h('div', {class: 'sec rx-full'}, h('h4', {}, 'At a glance'), h('p', {class: 'rx-sub'}, `${P.label}, against ${P.plabel}.`)); g.before(c); c.append(g); };
   // a creator who does LIVE gets the format switch in the pop-up too: the numbers there follow it, so it has to be in sight
   const popFmt = i => { const dts = $('#drawer .rec-h'), c = D.creators[i]; if (!dts || !c.L) return;
     dts.append(h('div', {class: 'lx-fmt rx-fmt'}, seg(FMT(), ui.f.type || '', v => { ui.f.type = v; if (typeof RXK !== 'undefined') RXK = 1; render(); openCreator(i); }, 'Format'))); };
-  openCreator = function (i) { oc(i); try { popFmt(i); } catch (e) { console.warn('format', e); } intoDrawer(() => creatorBio(i), CREATOR ? [h('button', {type: 'button', class: 'btn sm', onclick: () => { $('#drawer').close(); goCreator(i); }}, 'Full profile')] : null); };
-  openMerchant = function (i) { om(i); try { pairUp(); } catch (e) { console.warn('pop-up', e); } intoDrawer(() => merchantBio(i)); };
-  openBrand = function (i) { ob(i); try { pairUp(); } catch (e) { console.warn('pop-up', e); } intoDrawer(() => brandBio(i)); };
-  const bioCard = (title, body) => row(card(title, 'Who this is, from the roster and every day in the data.', body));
+  openCreator = function (i) { oc(i); try { popFmt(i); } catch (e) { console.warn('format', e); } intoDrawer(ch => creatorBio(i, ch || null), CREATOR ? [h('button', {type: 'button', class: 'btn sm', onclick: () => { $('#drawer').close(); goCreator(i); }}, 'Full profile')] : null); const on = $('#drawer .rx-dp .on'); if (on) on.parentNode.scrollLeft = on.offsetLeft - on.parentNode.offsetLeft - 16; };
+  openMerchant = function (i) { om(i); try { pairUp(); glance(); placeMore(false, i); } catch (e) { console.warn('pop-up', e); } intoDrawer(ch => merchantBio(i, ch || null)); };
+  openBrand = function (i) { ob(i); try { pairUp(); glance(); placeMore(true, i); } catch (e) { console.warn('pop-up', e); } intoDrawer(ch => brandBio(i, ch || null)); };
+  const bioCard = (title, body) => row(card(title, 'All dates on record.', body));
   if (CREATOR) { const cc = PAGES['Creator check']; PAGES['Creator check'] = () => { const body = [cc()].flat(), sel = body[0] && body[0].querySelector && body[0].querySelector('select[data-k="cx"]');
     if (sel && body.length > 2) body.splice(2, 0, bioCard('Bio', creatorBio(+sel.value))); return body; }; }
   if (PAGES['Merchant check']) { const mc = PAGES['Merchant check']; PAGES['Merchant check'] = () => { const body = [mc()].flat(), sel = body[0] && body[0].querySelector && body[0].querySelector('select[data-k="mx"]'), k = sel && sel.value;
@@ -371,15 +495,16 @@
     return [first('Redeemed GMV', '--base'), kpi('Video GMV', Rp(t.gr), {d: delta(t.gr, tp.gr), sub: `${pct(t.gr, g)}% of GMV`}), kpi('LIVE GMV', Rp(t.lgr), {d: delta(t.lgr, tp.lgr), sub: `${pct(t.lgr, g)}% of GMV`}), ord, act('Active creators'), per];
   }
   function creatorList(P, S, type) {
-    const live = type === 'LIVE', video = type === 'Video', SP = stats(P.pa, P.pb), st = lxState('clS', type), status = live ? lStatus : video ? vStatus : aStatus, maxG = Math.max(1, ...S.map(s => s.gmv)), n = P.b - P.a + 1;
-    const rows = S.map(s => { const c = s.c, gp = SP[c.i].gmv, od = s.od + s.lod, la = Math.max(s.last, s.lastL), [sl, sc] = status(s, P), aov = ratio(s.gs + s.lgs, od), hrs = s.sec / 3600;
-      return {s, name: c.handle, lvl: s.lvl, city: c.city, ind: indL(c.ind), st: sl, sc, g: s.gmv, gp, dg: s.gmv - gp, chg: ratio(s.gmv, gp), vg: s.gr, lg: s.lgr, od, aov, np: s.np, vw: s.vw, ctr: ratio(s.ck, s.vw) * 100, cvr: ratio(s.od, s.ck) * 100,
+    const live = type === 'LIVE', video = type === 'Video', SP = stats(P.pa, P.pb), FC = fitAll().C, st = lxState('clS', type), status = live ? lStatus : video ? vStatus : aStatus, maxG = Math.max(1, ...S.map(s => s.gmv)), n = P.b - P.a + 1;
+    const rows = S.map(s => { const c = s.c, gp = SP[c.i].gmv, od = s.od + s.lod, la = Math.max(s.last, s.lastL), [sl, sc] = status(s, P), aov = ratio(s.gs + s.lgs, od), hrs = s.sec / 3600, fx = FC[c.i], bf = fx.n ? catName(fx.cats[0]) : '';
+      return {s, bf, bfs: fx.n ? pct(fx.cats[0].gr, fx.g) : 0, cats: fx.best.filter(k => !k.cat.startsWith('Other ')).map(k => k.cat), sty: sty(fx.type), styk: fx.type, nm: fx.n, name: c.handle, lvl: s.lvl, city: c.city, ind: indL(c.ind), st: sl, sc, g: s.gmv, gp, dg: s.gmv - gp, chg: ratio(s.gmv, gp), vg: s.gr, lg: s.lgr, od, aov, np: s.np, vw: s.vw, ctr: ratio(s.ck, s.vw) * 100, cvr: ratio(s.od, s.ck) * 100,
         ses: s.ses, val: s.val, hrs, vwr: s.vwr, gph: ratio(s.lgr, hrs), bm: pct(s.gmv, bench(s.lvl, P)), idle: la < 0 ? 999 : P.b - la, xg: toCur(s.gmv), xgp: toCur(gp), xvg: toCur(s.gr), xlg: toCur(s.lgr), xaov: toCur(aov), xvw: Math.round(s.vw), xlast: la < 0 ? '' : dLab(la),
-        _q: `${c.handle} ${c.city} ${s.lvl} ${indL(c.ind)} ${sl}`.toLowerCase(), _open: () => openCreator(c.i)}; });
+        _q: `${c.handle} ${c.city} ${s.lvl} ${indL(c.ind)} ${sl} ${bf} ${sty(fx.type)}`.toLowerCase(), _open: () => openCreator(c.i)}; });
     const noSale = live ? 'LIVE, no sale' : video ? 'Posted, no sale' : 'Active, no sale', dorm = live ? 'No LIVE 14+ days' : 'Dormant 14+ days';
     const FL = {all: ['All', () => true], sold: ['Selling', r => r.g > 0], up: ['Rising', r => r.g > r.gp], down: ['Falling', r => r.g < r.gp], hit: ['Hit benchmark', r => r.st === 'Hit benchmark'], nosale: [noSale, r => r.st === noSale], dorm: [dorm, r => r.st === dorm]};
     const show = FL[ui.tab.clShow] ? ui.tab.clShow : 'all', lastL = live ? 'Last LIVE' : video ? 'Last post' : 'Last active';
     const C = {who: {k: 'name', label: 'Creator', render: r => h('div', {class: 'who'}, avatar(r.name), h('div', {}, h('span', {class: 'lx-nm'}, h('span', {class: 'lx-n', title: r.name}, r.name), levelChip(r.lvl)), h('small', {}, `${r.ind} · ${r.city}`)))},
+      fit: {k: 'bf', label: 'Best for', tip: 'The category most of the creator’s GMV on record is in, and how many merchants they sell for', cls: 'lx-q lx-fit', render: r => r.bf ? [h('span', {class: 'lx-bf', title: `${r.bfs}% of GMV on record`}, r.bf), h('small', {class: 'lx-sub'}, `${r.sty} · ${N(r.nm)}`)] : h('span', {class: 'faint'}, 'No sale yet')},
       st: {k: 'st', label: 'Status', cls: 'lx-st', render: r => chip(r.st, r.sc, false)}, g: {k: 'g', label: live ? 'LIVE GMV' : video ? 'Video GMV' : 'GMV', num: true, render: r => gCell(r.g, maxG, [[r.vg, '--fmt-video'], [r.lg, '--fmt-live']])},
       chg: {k: 'chg', label: 'Change', tip: `Against ${P.plabel}`, num: true, render: r => dd(r.g, r.gp)}, vg: {k: 'vg', label: 'Video GMV', num: true, fmt: Rp}, lg: {k: 'lg', label: 'LIVE GMV', num: true, fmt: Rp},
       od: {k: 'od', label: 'Orders', num: true, fmt: N}, aov: {k: 'aov', label: 'AOV', num: true, fmt: Rp, cls: 'lx-o'}, np: {k: 'np', label: 'New posts', num: true, fmt: N}, vw: {k: 'vw', label: 'Views', num: true, fmt: N},
@@ -388,11 +513,14 @@
       bm: {k: 'bm', label: 'Benchmark', num: true, cls: 'lx-q', render: r => meterRow(Math.min(100, r.bm), r.bm >= 100 ? '--growth' : '--base', r.bm + '%', 44)},
       day: {k: '', label: 'By day', fixed: true, cls: 'lx-o', render: r => r.g > 0 ? h('div', {class: 'lx-sp', html: sparkline(Array.from({length: n}, (_, k) => gmvDay(r.s.c, P.a + k)), '--base', 26)}) : ''},
       idle: {k: 'idle', label: lastL, num: true, render: r => r.idle > 900 ? h('span', {class: 'faint'}, 'None') : r.idle ? `${r.idle} d ago` : 'Today'}};
-    const cols = (live ? [C.who, C.st, C.g, C.chg, C.od, C.ses, C.vwr, C.gph, C.bm, C.day, C.idle] : video ? [C.who, C.st, C.g, C.chg, C.od, C.aov, C.np, C.vw, C.ctr, C.cvr, C.bm, C.day, C.idle] : [C.who, C.st, C.g, C.chg, C.vg, C.lg, {...C.od, cls: 'lx-o'}, C.np, C.ses, C.bm, C.day, C.idle]).filter(c => c !== C.day || n > 2);
-    const cur = CUR(), xcols = [X('name', 'Creator'), X('lvl', 'Level'), X('ind', 'Industry'), X('city', 'City'), X('st', 'Status'), X('xg', `GMV (${cur})`), X('xgp', `GMV ${P.plabel} (${cur})`), ...(type ? [] : [X('xvg', `Video GMV (${cur})`), X('xlg', `LIVE GMV (${cur})`)]), X('od', 'Orders'), X('xaov', `AOV (${cur})`),
+    const cols = (live ? [C.who, C.st, C.fit, C.g, C.chg, C.od, C.ses, C.vwr, C.gph, C.bm, C.day, C.idle] : video ? [C.who, C.st, C.fit, C.g, C.chg, C.od, C.aov, C.np, C.vw, C.ctr, C.cvr, C.bm, C.day, C.idle] : [C.who, C.st, C.fit, C.g, C.chg, C.vg, C.lg, {...C.od, cls: 'lx-o'}, C.np, C.ses, C.bm, C.day, C.idle]).filter(c => c !== C.day || n > 2);
+    const cur = CUR(), xcols = [X('name', 'Creator'), X('lvl', 'Level'), X('ind', 'Industry'), X('city', 'City'), X('st', 'Status'), X('bf', 'Best for'), X('bfs', 'Best-for share of GMV %'), X('sty', 'Seller type'), X('nm', 'Merchants sold'), X('xg', `GMV (${cur})`), X('xgp', `GMV ${P.plabel} (${cur})`), ...(type ? [] : [X('xvg', `Video GMV (${cur})`), X('xlg', `LIVE GMV (${cur})`)]), X('od', 'Orders'), X('xaov', `AOV (${cur})`),
       ...(live ? [] : [X('np', 'New posts'), X('xvw', 'Views'), X('ctr', 'CTR %'), X('cvr', 'CVR %')]), ...(video ? [] : [X('ses', 'LIVE sessions'), X('val', 'Valid sessions'), X('hrs', 'LIVE hours'), X('vwr', 'Viewers')]), X('bm', 'Benchmark %'), X('xlast', lastL)];
-    return card(`Creators · ${P.label}`, lxCap(show, P), h('div', {class: 'lx'}, lxChips(Object.entries(FL).map(([k, [t, f]]) => [k, t, cnt(rows, f)]), show, lxPick('clShow', st), 'Show'),
-      table(cols, rows.filter(FL[show][1]), {sortKey: 'g', pageSize: 25, state: st, xcols, stack: live ? ['gph', 'bm', ''] : video ? ['aov', 'ctr', 'cvr', 'bm', ''] : ['od', 'np', 'ses', '']}), type ? null : fmtLegend()));
+    // two more ways to cut the list: what a creator is best for, and how many merchants they sell for (both from every sale on record)
+    const catL = [...new Set(rows.flatMap(r => r.cats))].sort(), pc = catL.includes(ui.tab.clCat) ? ui.tab.clCat : '', ps = STYPE[ui.tab.clSty] ? ui.tab.clSty : '', base = rows.filter(r => (!pc || r.cats.includes(pc)) && (!ps || r.styk === ps));
+    const pick = (label, cur, opts, key) => h('label', {class: 'lx-sel'}, h('span', {}, label), h('select', {'aria-label': label, onchange: e => { ui.tab[key] = e.target.value; st.page = 0; render(); }}, [['', 'Any'], ...opts].map(([v, t]) => h('option', {value: v, selected: v === cur}, t))));
+    return card(`Creators · ${P.label}`, lxCap(show, P), h('div', {class: 'lx'}, lxChips(Object.entries(FL).map(([k, [t, f]]) => [k, t, cnt(base, f)]), show, lxPick('clShow', st), 'Show'),
+      table(cols, base.filter(FL[show][1]), {sortKey: 'g', pageSize: 25, state: st, xcols, tools: [pick('Best for', pc, catL.map(c => [c, c]), 'clCat'), pick('Seller type', ps, ['multi', 'mostly', 'one', 'none'].map(t => [t, sty(t)]), 'clSty')], stack: live ? ['gph', 'bm', ''] : video ? ['aov', 'ctr', 'cvr', 'bm', ''] : ['od', 'np', 'ses', '']}), type ? null : fmtLegend()));
   }
   // Combined has its own level and activation views: the old ones are video only or LIVE only
   function levelAll(P, S, Sp) {
@@ -429,11 +557,11 @@
   // ---------- merchants (video places) and brands (LIVE) ----------
   const keepM = m => (!ui.tab.mvi || m.ind === ui.tab.mvi) && cityOk(m.city) && t27Ok(m), brandsOn = type => type === 'LIVE' || !ui.tab.mvi || ui.tab.mvi === 'Dining'; // brands are Dining; the industry chips are not shown on LIVE
   function merchantRows(P, type) {
-    const rows = [], add = r => { r.dg = r.g - r.gp; r.chg = ratio(r.g, r.gp); r.aov = ratio(r.gs, r.od); r.gpn = ratio(r.g, r.n); Object.assign(r, {xg: toCur(r.g), xgp: toCur(r.gp), xaov: toCur(r.aov), xgpn: toCur(r.gpn), xod: Math.round(r.od), xn: Math.round(r.n), _q: `${r.name} ${r.sub} ${r.kind} ${r.top}`.toLowerCase()}); rows.push(r); };
+    const FM = fitAll(), rows = [], add = r => { r.dg = r.g - r.gp; r.chg = ratio(r.g, r.gp); r.aov = ratio(r.gs, r.od); r.gpn = ratio(r.g, r.n); Object.assign(r, {xg: toCur(r.g), xgp: toCur(r.gp), xaov: toCur(r.aov), xgpn: toCur(r.gpn), xod: Math.round(r.od), xn: Math.round(r.n), _q: `${r.name} ${r.sub} ${r.ind} ${r.kind} ${r.top}`.toLowerCase()}); rows.push(r); };
     if (type !== 'LIVE') { const Mp = mstats(P.pa, P.pb); for (const x of mstats(P.a, P.b)) { const m = x.m; if (!keepM(m)) continue; const top = x.crs.length ? x.crs.reduce((a, b) => b.gr > a.gr ? b : a) : null;
-      add({kind: 'Video', name: m.name, sub: `${indL(m.ind)} · ${m.city}`, promoted: m.promoted ? 1 : 0, g: x.gr, gp: Mp[m.i].gr, od: x.od, gs: x.gs, cr: x.act, n: x.np, val: 0, byL: x.byL, top: top && top.gr > 0 ? top.s.c.handle : '', tprod: '', _open: () => openMerchant(m.i)}); } }
+      add({kind: 'Video', name: m.name, ind: indL(m.ind), cat: FM.mcat[m.i], sub: `${FM.mcat[m.i].startsWith('Other ') ? indL(m.ind) : FM.mcat[m.i]} · ${m.city}`, promoted: m.promoted ? 1 : 0, g: x.gr, gp: Mp[m.i].gr, od: x.od, gs: x.gs, cr: x.act, n: x.np, val: 0, byL: x.byL, top: top && top.gr > 0 ? top.s.c.handle : '', tprod: '', _open: () => openMerchant(m.i)}); } }
     if (type !== 'Video' && brandsOn(type)) { const Bp = bstats(P.pa, P.pb); for (const x of bstats(P.a, P.b)) { const br = x.br, np = br.products.length, tp = [...x.prod].sort((a, b) => b.gr - a.gr)[0]; let top = '', tg = 0; for (const [ci, g] of x.crs) if (g > tg) { tg = g; top = D.creators[ci].handle; }
-      add({kind: 'LIVE', name: br.name, pseudo: br.name === 'No product sold', sub: br.name === 'No product sold' ? 'LIVE sessions with no product on record' : `LIVE brand · ${np} ${np === 1 ? 'product' : 'products'}`, promoted: br.promoted ? 1 : 0, g: x.gr, gp: Bp[br.i].gr, od: x.od, gs: x.gs, cr: x.crs.size, n: x.ses, val: x.val, byL: x.byL, top, tprod: tp && tp.gr > 0 ? tp.p.name : '', _open: () => openBrand(br.i)}); } }
+      add({kind: 'LIVE', name: br.name, ind: 'Dining', cat: FM.bcat[br.i], pseudo: br.name === 'No product sold', sub: br.name === 'No product sold' ? 'LIVE sessions with no product on record' : `${FM.bcat[br.i].startsWith('Other ') ? 'LIVE brand' : FM.bcat[br.i]} · ${np} ${np === 1 ? 'product' : 'products'}`, promoted: br.promoted ? 1 : 0, g: x.gr, gp: Bp[br.i].gr, od: x.od, gs: x.gs, cr: x.crs.size, n: x.ses, val: x.val, byL: x.byL, top, tprod: tp && tp.gr > 0 ? tp.p.name : '', _open: () => openBrand(br.i)}); } }
     return rows;
   }
   function merchantCards(P, R, type) {
@@ -457,7 +585,7 @@
       top: {k: 'top', label: 'Lead creator', render: r => r.top || h('span', {class: 'faint'}, '-')}, tprod: {k: 'tprod', label: 'Top product', cls: 'lx-o', render: r => r.tprod || h('span', {class: 'faint'}, '-')},
       mix: {k: '', label: 'Creator level mix', fixed: true, cls: 'lx-o', render: r => r.g > 0 ? mixBar(r.byL) : ''}};
     const cols = live ? [C.who, C.g, C.chg, C.od, C.aov, C.cr, C.n, C.gpn, C.top, C.tprod, C.mix] : video ? [C.who, C.g, C.chg, C.od, C.aov, C.cr, C.n, C.gpn, C.top, C.mix] : [C.who, C.kind, C.g, C.chg, C.od, C.aov, C.cr, C.n, C.top, C.mix];
-    const cur = CUR(), xcols = [X('name', live ? 'Brand' : 'Merchant'), X('sub', 'About'), X('kind', 'Format'), X('promoted', 'Promoted (1 = yes)'), X('xg', `GMV (${cur})`), X('xgp', `GMV ${P.plabel} (${cur})`), X('xod', 'Orders'), X('xaov', `AOV (${cur})`), X('cr', 'Creators'), X('xn', type ? nL : 'Posts or LIVE sessions'),
+    const cur = CUR(), xcols = [X('name', live ? 'Brand' : 'Merchant'), X('cat', 'Category'), X('sub', 'About'), X('kind', 'Format'), X('promoted', 'Promoted (1 = yes)'), X('xg', `GMV (${cur})`), X('xgp', `GMV ${P.plabel} (${cur})`), X('xod', 'Orders'), X('xaov', `AOV (${cur})`), X('cr', 'Creators'), X('xn', type ? nL : 'Posts or LIVE sessions'),
       ...(video ? [] : [X('val', 'Valid sessions')]), X('xgpn', `${type ? perL : 'GMV / post or session'} (${cur})`), X('top', 'Lead creator'), ...(video ? [] : [X('tprod', 'Top product')])];
     return card(`${live ? 'Brands' : video ? 'Merchants' : 'Merchants and brands'} · ${P.label}`, lxCap(show, P), h('div', {class: 'lx'}, lxChips(Object.entries(FL).map(([k, [t, f]]) => [k, t, cnt(R, f)]), show, lxPick('mlShow', st), 'Show'),
       table(cols, R.filter(FL[show][1]), {sortKey: 'g', pageSize: 25, state: st, xcols, stack: ['gpn', 'top', 'tprod', '']}), h('div', {class: 'lx-legs'}, type ? null : fmtLegend(), mixLegend())));
